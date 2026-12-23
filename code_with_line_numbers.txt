@@ -1,0 +1,1504 @@
+PERSONAL TASK TRACKER - END PRODUCT WITH LINE NUMBERS
+(Generated from the files on disk; file order = recommended reading order.)
+
+========================================================================
+FILE: common.py   (72 lines)
+========================================================================
+ 1 | """Shared helpers used by the task and employee screens.
+ 2 | 
+ 3 | Nothing in here knows about tasks, employees or storage: it is only text,
+ 4 | dates, ID patterns and table formatting.
+ 5 | """
+ 6 | 
+ 7 | import re
+ 8 | from datetime import date
+ 9 | 
+10 | # Task and employee codes both look like "AB1234".
+11 | ID_PATTERN = re.compile(r"^[A-Z]{2}[0-9]{4}$")
+12 | 
+13 | 
+14 | def clean_text(value, default=""):
+15 |     """Return stripped text, or default if value is not a string."""
+16 |     return value.strip() if isinstance(value, str) else default
+17 | 
+18 | 
+19 | def clean_choice(value, choices, default):
+20 |     """Return the matching choice (any case), or default if none matches."""
+21 |     text = clean_text(value).lower()
+22 |     for choice in choices:
+23 |         if text == choice.lower():
+24 |             return choice
+25 |     return default
+26 | 
+27 | 
+28 | def clean_date(value):
+29 |     """Return an ISO date string, or "" if the value is not a real date."""
+30 |     text = clean_text(value)
+31 |     if not text:
+32 |         return ""
+33 |     try:
+34 |         return date.fromisoformat(text).isoformat()
+35 |     except ValueError:
+36 |         return ""
+37 | 
+38 | 
+39 | def clean_id(value):
+40 |     """Return a valid ID like 'AB1234' (upper-case), or None."""
+41 |     if not isinstance(value, str):
+42 |         return None
+43 |     text = value.strip().upper()
+44 |     if ID_PATTERN.match(text):
+45 |         return text
+46 |     return None
+47 | 
+48 | 
+49 | def shorten(text, width):
+50 |     """Trim text so it fits in the given width, ending with ... if cut."""
+51 |     if len(text) <= width:
+52 |         return text
+53 |     return text[: width - 3] + "..."
+54 | 
+55 | 
+56 | def ask_date(label="Due date", default=""):
+57 |     """Ask for a date in YYYY-MM-DD format; returns the default if blank/invalid."""
+58 |     hint = f"blank for {default}" if default else "blank for none"
+59 |     raw = input(f"{label} (YYYY-MM-DD, {hint}): ").strip()
+60 |     if not raw:
+61 |         return default
+62 |     try:
+63 |         return date.fromisoformat(raw).isoformat()
+64 |     except ValueError:
+65 |         print(f"'{raw}' is not a valid date; using {default or 'none'}.")
+66 |         return default
+67 | 
+68 | 
+69 | def employee_name(employee):
+70 |     """Join the name parts that are present."""
+71 |     parts = (employee["first_name"], employee["middle_name"], employee["last_name"])
+72 |     return " ".join(part for part in parts if part)
+
+========================================================================
+FILE: task_store.py   (174 lines)
+========================================================================
+  1 | """Task model, permanent IDs and JSON storage.
+  2 | 
+  3 | This module is the only place that reads or writes tasks.json. The screens
+  4 | (task_menu.py) and the entry point (task_tracker.py) call these functions
+  5 | instead of touching the file themselves.
+  6 | 
+  7 | The file holds both the tasks and the IDs of deleted tasks (retired_ids).
+  8 | A retired ID is never issued again, so a code always points to the same
+  9 | task it was first given to.
+ 10 | """
+ 11 | 
+ 12 | import json
+ 13 | import os
+ 14 | import random
+ 15 | import string
+ 16 | from datetime import date
+ 17 | from pathlib import Path
+ 18 | 
+ 19 | from common import clean_choice, clean_date, clean_id, clean_text
+ 20 | 
+ 21 | TASKS_FILE = Path(__file__).with_name("tasks.json")
+ 22 | 
+ 23 | STATUSES = ("To do", "In progress", "Complete")
+ 24 | PRIORITIES = ("Low", "Medium", "High")
+ 25 | DEFAULT_PRIORITY = "Medium"
+ 26 | DEFAULT_CATEGORY = "General"
+ 27 | 
+ 28 | # IDs of deleted tasks, carried in memory between load_tasks() and
+ 29 | # save_tasks(). Only the storage functions below may change it.
+ 30 | RETIRED_TASK_IDS = set()
+ 31 | 
+ 32 | 
+ 33 | def generate_task_id(used_ids):
+ 34 |     """Make a new ID: 2 random letters + 4 different digits, not already used."""
+ 35 |     while True:
+ 36 |         letters = "".join(random.choice(string.ascii_uppercase) for _ in range(2))
+ 37 |         digits = "".join(random.sample(string.digits, 4))
+ 38 |         candidate = letters + digits
+ 39 |         if candidate not in used_ids:
+ 40 |             return candidate
+ 41 | 
+ 42 | 
+ 43 | def build_task(task_id, title, description="", priority=DEFAULT_PRIORITY,
+ 44 |                category=DEFAULT_CATEGORY, status="To do", created=None, due="",
+ 45 |                assignee=""):
+ 46 |     """Create a task dict with every field filled in."""
+ 47 |     return {
+ 48 |         "id": task_id,
+ 49 |         "title": title,
+ 50 |         "description": description,
+ 51 |         "priority": priority,
+ 52 |         "category": category,
+ 53 |         "status": status,
+ 54 |         "created": created or date.today().isoformat(),
+ 55 |         "due": due,
+ 56 |         "assignee": assignee,
+ 57 |     }
+ 58 | 
+ 59 | 
+ 60 | def load_tasks(path=TASKS_FILE):
+ 61 |     """Read tasks from the JSON file. Returns [] if it is missing or broken.
+ 62 | 
+ 63 |     Understands both the old format (a plain list of tasks) and the new one
+ 64 |     ({"tasks": [...], "retired_ids": [...]}). Also fills RETIRED_TASK_IDS
+ 65 |     from the file as part of reading.
+ 66 |     """
+ 67 |     RETIRED_TASK_IDS.clear()
+ 68 | 
+ 69 |     if not path.exists():
+ 70 |         return []
+ 71 | 
+ 72 |     try:
+ 73 |         data = json.loads(path.read_text(encoding="utf-8"))
+ 74 |     except (OSError, json.JSONDecodeError):
+ 75 |         print(f"Warning: could not read {path.name}. Starting with an empty list.")
+ 76 |         return []
+ 77 | 
+ 78 |     if isinstance(data, dict):
+ 79 |         # New format: tasks and the IDs of deleted tasks travel together.
+ 80 |         for raw_id in data.get("retired_ids", []):
+ 81 |             task_id = clean_id(raw_id)
+ 82 |             if task_id:
+ 83 |                 RETIRED_TASK_IDS.add(task_id)
+ 84 |         data = data.get("tasks", [])
+ 85 | 
+ 86 |     if not isinstance(data, list):
+ 87 |         print(f"Warning: {path.name} has an unexpected format. Starting fresh.")
+ 88 |         return []
+ 89 | 
+ 90 |     tasks = []
+ 91 |     used_ids = set()
+ 92 |     for item in data:
+ 93 |         if not isinstance(item, dict):
+ 94 |             continue
+ 95 | 
+ 96 |         # Newer files use "title"; older files used "name".
+ 97 |         title = clean_text(item.get("title")) or clean_text(item.get("name"))
+ 98 |         if not title:
+ 99 |             continue
+100 | 
+101 |         task_id = clean_id(item.get("id"))
+102 |         if task_id is None or task_id in used_ids or task_id in RETIRED_TASK_IDS:
+103 |             # Old numeric IDs, missing IDs, duplicates or retired codes
+104 |             # get a fresh code.
+105 |             task_id = generate_task_id(used_ids | RETIRED_TASK_IDS)
+106 |         used_ids.add(task_id)
+107 | 
+108 |         # Newer files use "status"; older files used "done".
+109 |         status = clean_choice(item.get("status"), STATUSES, None)
+110 |         if status is None:
+111 |             status = "Complete" if item.get("done") else "To do"
+112 | 
+113 |         tasks.append(build_task(
+114 |             task_id=task_id,
+115 |             title=title,
+116 |             description=clean_text(item.get("description")),
+117 |             priority=clean_choice(item.get("priority"), PRIORITIES, DEFAULT_PRIORITY),
+118 |             category=clean_text(item.get("category")) or DEFAULT_CATEGORY,
+119 |             status=status,
+120 |             created=clean_date(item.get("created")) or date.today().isoformat(),
+121 |             due=clean_date(item.get("due")),
+122 |             assignee=clean_id(item.get("assignee")) or "",
+123 |         ))
+124 | 
+125 |     return tasks
+126 | 
+127 | 
+128 | def save_tasks(tasks, path=TASKS_FILE):
+129 |     """Write the tasks and the retired IDs to the JSON file (new format).
+130 | 
+131 |     The data is first written to a temporary file, and only then swapped
+132 |     into place with one atomic step (os.replace). If the program is killed
+133 |     halfway through saving, the reader either sees the complete old file or
+134 |     the complete new file - never a half-written one.
+135 |     """
+136 |     data = {
+137 |         "tasks": tasks,
+138 |         "retired_ids": sorted(RETIRED_TASK_IDS),
+139 |     }
+140 |     payload = json.dumps(data, indent=2) + "\n"
+141 |     temp = path.with_name(path.name + ".tmp")
+142 |     try:
+143 |         temp.write_text(payload, encoding="utf-8")
+144 |         os.replace(temp, path)
+145 |         return True
+146 |     except OSError as error:
+147 |         print(f"Warning: could not save tasks ({error}).")
+148 |         # Remove the half-written temporary file so it is never mistaken
+149 |         # for real data.
+150 |         try:
+151 |             temp.unlink()
+152 |         except OSError:
+153 |             pass
+154 |         return False
+155 | 
+156 | 
+157 | def retire_task_id(task_id):
+158 |     """Remember a deleted task's ID so no new task can ever receive it."""
+159 |     task_id = clean_id(task_id)
+160 |     if task_id:
+161 |         RETIRED_TASK_IDS.add(task_id)
+162 | 
+163 | 
+164 | def new_task_id(tasks):
+165 |     """Return a brand-new ID no current or previously deleted task is using."""
+166 |     return generate_task_id({task["id"] for task in tasks} | RETIRED_TASK_IDS)
+167 | 
+168 | 
+169 | def find_task(tasks, task_id):
+170 |     """Return the task with this ID, or None if there is no such task."""
+171 |     for task in tasks:
+172 |         if task["id"] == task_id:
+173 |             return task
+174 |     return None
+
+========================================================================
+FILE: task_menu.py   (326 lines)
+========================================================================
+  1 | """Task screens: add, view, inspect, change status, edit, delete, filter."""
+  2 | 
+  3 | from datetime import date
+  4 | 
+  5 | from common import ID_PATTERN, ask_date, clean_choice, employee_name, shorten
+  6 | from task_store import (
+  7 |     DEFAULT_CATEGORY,
+  8 |     DEFAULT_PRIORITY,
+  9 |     PRIORITIES,
+ 10 |     STATUSES,
+ 11 |     build_task,
+ 12 |     find_task,
+ 13 |     new_task_id,
+ 14 |     retire_task_id,
+ 15 |     save_tasks,
+ 16 | )
+ 17 | 
+ 18 | STATUS_BY_CHOICE = {"1": "To do", "2": "In progress", "3": "Complete"}
+ 19 | 
+ 20 | STATUS_MENU = """
+ 21 | Choose the new status:
+ 22 |   1. To do
+ 23 |   2. In progress
+ 24 |   3. Complete
+ 25 | """
+ 26 | 
+ 27 | EDIT_MENU = """
+ 28 | What would you like to change?
+ 29 |   1. Title
+ 30 |   2. Description
+ 31 |   3. Priority
+ 32 |   4. Category
+ 33 |   5. Created date
+ 34 |   6. Due date
+ 35 |   7. Assignee
+ 36 |   8. Back
+ 37 | """
+ 38 | 
+ 39 | TITLE_WIDTH = 30
+ 40 | CATEGORY_WIDTH = 12
+ 41 | 
+ 42 | 
+ 43 | def ask_for_task(tasks, action):
+ 44 |     """Show the tasks, ask for an ID, and return that task (or None)."""
+ 45 |     view_tasks(tasks)
+ 46 | 
+ 47 |     raw_id = input(f"\nEnter the ID of the task to {action} (e.g. AB1234, 0 to cancel): ").strip().upper()
+ 48 |     if raw_id in ("", "0"):
+ 49 |         print("Cancelled. Nothing was changed.")
+ 50 |         return None
+ 51 | 
+ 52 |     if not ID_PATTERN.match(raw_id):
+ 53 |         print("That is not a valid task ID. IDs look like AB1234.")
+ 54 |         return None
+ 55 | 
+ 56 |     task = find_task(tasks, raw_id)
+ 57 |     if task is None:
+ 58 |         print(f"There is no task with ID {raw_id}.")
+ 59 |     return task
+ 60 | 
+ 61 | 
+ 62 | def ask_priority(default=DEFAULT_PRIORITY):
+ 63 |     """Ask for a priority; blank or unrecognised falls back to the default."""
+ 64 |     raw = input(f"Priority (Low/Medium/High, blank for {default}): ").strip()
+ 65 |     if not raw:
+ 66 |         return default
+ 67 |     priority = clean_choice(raw, PRIORITIES, None)
+ 68 |     if priority is None:
+ 69 |         print(f"Unknown priority; using {default}.")
+ 70 |         return default
+ 71 |     return priority
+ 72 | 
+ 73 | 
+ 74 | def ask_status(default="To do"):
+ 75 |     """Ask for a status; blank or unrecognised falls back to the default."""
+ 76 |     raw = input(f"Status (To do/In progress/Complete, blank for {default}): ").strip()
+ 77 |     if not raw:
+ 78 |         return default
+ 79 |     status = clean_choice(raw, STATUSES, None)
+ 80 |     if status is None:
+ 81 |         print(f"Unknown status; using {default}.")
+ 82 |         return default
+ 83 |     return status
+ 84 | 
+ 85 | 
+ 86 | def ask_assignee(db, current=""):
+ 87 |     """Ask for an employee code; returns "" for unassigned."""
+ 88 |     hint = f"blank to keep {current}" if current else "blank for unassigned"
+ 89 |     raw = input(f"Assign to employee code ({hint}, - to unassign): ").strip().upper()
+ 90 |     if raw == "-":
+ 91 |         return ""
+ 92 |     if not raw:
+ 93 |         return current
+ 94 | 
+ 95 |     if not ID_PATTERN.match(raw):
+ 96 |         print("That is not a valid employee code (it looks like JD4821). Not changed.")
+ 97 |         return current
+ 98 | 
+ 99 |     employee = db.get_employee(raw)
+100 |     if employee is None:
+101 |         print(f"There is no employee with code {raw}. Not changed.")
+102 |         return current
+103 |     return raw
+104 | 
+105 | 
+106 | def add_task(tasks, db):
+107 |     """Ask for the task details and add the task with a permanent ID."""
+108 |     print("\nNew task")
+109 |     title = input("Title (blank to cancel): ").strip()
+110 |     if not title:
+111 |         print("A task title cannot be blank. Nothing was added.")
+112 |         return
+113 | 
+114 |     description = input("Description (optional): ").strip()
+115 |     priority = ask_priority()
+116 |     category = input(f"Category (blank for {DEFAULT_CATEGORY}): ").strip() or DEFAULT_CATEGORY
+117 |     status = ask_status()
+118 |     created = ask_date("Created date", date.today().isoformat())
+119 |     due = ask_date("Due date")
+120 |     assignee = ask_assignee(db)
+121 | 
+122 |     task = build_task(
+123 |         task_id=new_task_id(tasks),
+124 |         title=title,
+125 |         description=description,
+126 |         priority=priority,
+127 |         category=category,
+128 |         status=status,
+129 |         created=created,
+130 |         due=due,
+131 |         assignee=assignee,
+132 |     )
+133 |     tasks.append(task)
+134 |     save_tasks(tasks)
+135 |     print(f'\nAdded task {task["id"]}: "{title}" '
+136 |           f'[{status}, {priority}, {category}, created {created}, due {due or "none"}, '
+137 |           f'assigned {assignee or "nobody"}]')
+138 | 
+139 | 
+140 | def print_task_rows(tasks):
+141 |     """Print a table of the given tasks."""
+142 |     header = (f'{"ID":>6}  {"Title":<{TITLE_WIDTH}}  {"Priority":<8}  '
+143 |               f'{"Category":<{CATEGORY_WIDTH}}  {"Status":<11}  {"Due":<10}  Assigned')
+144 |     print(header)
+145 |     print("-" * len(header))
+146 |     for task in tasks:
+147 |         print(f'{task["id"]:>6}  {shorten(task["title"], TITLE_WIDTH):<{TITLE_WIDTH}}  '
+148 |               f'{task["priority"]:<8}  {shorten(task["category"], CATEGORY_WIDTH):<{CATEGORY_WIDTH}}  '
+149 |               f'{task["status"]:<11}  {task["due"] or "-":<10}  {task["assignee"] or "-"}')
+150 |     print("-" * len(header))
+151 | 
+152 | 
+153 | def view_tasks(tasks):
+154 |     """Print every task in a compact table."""
+155 |     if not tasks:
+156 |         print("\nThere are no tasks yet. Choose option 1 to add one.")
+157 |         return
+158 | 
+159 |     print("\nYour tasks")
+160 |     print_task_rows(tasks)
+161 | 
+162 | 
+163 | def show_task_details(tasks, db):
+164 |     """Print every field of one task."""
+165 |     if not tasks:
+166 |         print("\nThere are no tasks yet. Choose option 1 to add one.")
+167 |         return
+168 | 
+169 |     task = ask_for_task(tasks, "show")
+170 |     if task is None:
+171 |         return
+172 | 
+173 |     assignee = task["assignee"]
+174 |     if assignee:
+175 |         employee = db.get_employee(assignee)
+176 |         if employee:
+177 |             assignee = f'{assignee} ({employee_name(employee)})'
+178 |         else:
+179 |             assignee = f"{assignee} (not in employee database)"
+180 | 
+181 |     print(f'\nTask {task["id"]}')
+182 |     print("-" * 60)
+183 |     print(f'Title:       {task["title"]}')
+184 |     print(f'Description: {task["description"] or "(none)"}')
+185 |     print(f'Priority:    {task["priority"]}')
+186 |     print(f'Category:    {task["category"]}')
+187 |     print(f'Status:      {task["status"]}')
+188 |     print(f'Created:     {task["created"]}')
+189 |     print(f'Due:         {task["due"] or "(none)"}')
+190 |     print(f'Assigned:    {assignee or "(unassigned)"}')
+191 |     print("-" * 60)
+192 | 
+193 | 
+194 | def change_status(tasks):
+195 |     """Move a task between To do, In progress and Complete."""
+196 |     if not tasks:
+197 |         print("\nThere are no tasks yet. Add one first.")
+198 |         return
+199 | 
+200 |     task = ask_for_task(tasks, "change status for")
+201 |     if task is None:
+202 |         return
+203 | 
+204 |     print(f'\nTask {task["id"]} is currently "{task["status"]}".')
+205 |     print(STATUS_MENU)
+206 |     choice = input("New status (blank to cancel): ").strip()
+207 | 
+208 |     new_status = STATUS_BY_CHOICE.get(choice)
+209 |     if new_status is None:
+210 |         print("Cancelled. The status was not changed.")
+211 |         return
+212 | 
+213 |     if new_status == task["status"]:
+214 |         print(f'Task {task["id"]} is already "{new_status}".')
+215 |         return
+216 | 
+217 |     old_status = task["status"]
+218 |     task["status"] = new_status
+219 |     save_tasks(tasks)
+220 |     print(f'Task {task["id"]}: "{old_status}" -> "{new_status}".')
+221 | 
+222 | 
+223 | def edit_task(tasks, db):
+224 |     """Change one field at a time, keeping the same ID."""
+225 |     if not tasks:
+226 |         print("\nThere are no tasks to edit yet. Add one first.")
+227 |         return
+228 | 
+229 |     task = ask_for_task(tasks, "edit")
+230 |     if task is None:
+231 |         return
+232 | 
+233 |     while True:
+234 |         print(f'\nEditing task {task["id"]}: "{task["title"]}"')
+235 |         print(EDIT_MENU)
+236 |         choice = input("Enter your choice (1-8): ").strip()
+237 | 
+238 |         if choice == "1":
+239 |             new_title = input("New title (blank to keep current): ").strip()
+240 |             if not new_title:
+241 |                 print("Title unchanged.")
+242 |             else:
+243 |                 task["title"] = new_title
+244 |                 save_tasks(tasks)
+245 |                 print("Title updated.")
+246 |         elif choice == "2":
+247 |             print(f'Current description: {task["description"] or "(none)"}')
+248 |             task["description"] = input("New description (blank to clear): ").strip()
+249 |             save_tasks(tasks)
+250 |             print("Description updated.")
+251 |         elif choice == "3":
+252 |             task["priority"] = ask_priority(task["priority"])
+253 |             save_tasks(tasks)
+254 |             print("Priority updated.")
+255 |         elif choice == "4":
+256 |             new_category = input(f'New category (blank for {DEFAULT_CATEGORY}): ').strip()
+257 |             task["category"] = new_category or DEFAULT_CATEGORY
+258 |             save_tasks(tasks)
+259 |             print("Category updated.")
+260 |         elif choice == "5":
+261 |             task["created"] = ask_date("New created date", task["created"])
+262 |             save_tasks(tasks)
+263 |             print(f'Created date updated to {task["created"]}.')
+264 |         elif choice == "6":
+265 |             task["due"] = ask_date("New due date", task["due"])
+266 |             save_tasks(tasks)
+267 |             print(f'Due date updated to {task["due"] or "none"}.')
+268 |         elif choice == "7":
+269 |             task["assignee"] = ask_assignee(db, task["assignee"])
+270 |             save_tasks(tasks)
+271 |             print(f'Assignment updated to {task["assignee"] or "nobody"}.')
+272 |         elif choice == "8":
+273 |             print("Done editing.")
+274 |             break
+275 |         else:
+276 |             print("Invalid choice. Please enter 1, 2, 3, 4, 5, 6, 7, or 8.")
+277 | 
+278 | 
+279 | def delete_task(tasks):
+280 |     """Delete a task by ID, but only after the user confirms."""
+281 |     if not tasks:
+282 |         print("\nThere are no tasks to delete yet.")
+283 |         return
+284 | 
+285 |     task = ask_for_task(tasks, "delete")
+286 |     if task is None:
+287 |         return
+288 | 
+289 |     answer = input(f'Delete task {task["id"]} ("{task["title"]}")? Type y to confirm: ').strip().lower()
+290 |     if answer not in ("y", "yes"):
+291 |         print("Cancelled. Nothing was deleted.")
+292 |         return
+293 | 
+294 |     tasks.remove(task)
+295 |     retire_task_id(task["id"])
+296 |     save_tasks(tasks)
+297 |     print(f'Deleted task {task["id"]} ("{task["title"]}").')
+298 |     print(f"The ID {task['id']} is retired - no new task will ever get it.")
+299 | 
+300 | 
+301 | def filter_tasks_by_employee(tasks, db):
+302 |     """Show only the tasks assigned to one employee."""
+303 |     if not tasks:
+304 |         print("\nThere are no tasks yet. Add one first.")
+305 |         return
+306 | 
+307 |     raw = input("\nEnter the employee code (e.g. JD4821, 0 to cancel): ").strip().upper()
+308 |     if raw in ("", "0"):
+309 |         print("Cancelled. Nothing was shown.")
+310 |         return
+311 |     if not ID_PATTERN.match(raw):
+312 |         print("That is not a valid employee code. It looks like JD4821.")
+313 |         return
+314 | 
+315 |     employee = db.get_employee(raw)
+316 |     if employee is None:
+317 |         print(f"There is no employee with code {raw}.")
+318 |         return
+319 | 
+320 |     matches = [task for task in tasks if task["assignee"] == raw]
+321 |     print(f'\nTasks assigned to {employee_name(employee)} ({raw})')
+322 |     if not matches:
+323 |         print("That employee has no tasks assigned.")
+324 |         return
+325 | 
+326 |     print_task_rows(matches)
+
+========================================================================
+FILE: employee_menu.py   (280 lines)
+========================================================================
+  1 | """Employee screens: add, list, search, edit, delete.
+  2 | 
+  3 | The employee records themselves live in employees.db and are handled by the
+  4 | EmployeeDB class in employee_db.py. This module only provides the console UI.
+  5 | """
+  6 | 
+  7 | from common import ID_PATTERN, ask_date, employee_name, shorten
+  8 | from task_store import save_tasks
+  9 | 
+ 10 | EMPLOYEE_MENU = """
+ 11 | Employee menu
+ 12 |   1. Add an employee
+ 13 |   2. List employees
+ 14 |   3. Search employees
+ 15 |   4. Edit an employee
+ 16 |   5. Delete an employee
+ 17 |   6. Back
+ 18 | """
+ 19 | 
+ 20 | EMPLOYEE_EDIT_MENU = """
+ 21 | What would you like to change?
+ 22 |   1. First name
+ 23 |   2. Third name
+ 24 |   3. Second name / last name
+ 25 |   4. Email
+ 26 |   5. Phone
+ 27 |   6. Department
+ 28 |   7. Job title
+ 29 |   8. Hire date
+ 30 |   9. Address
+ 31 |  10. On days
+ 32 |  11. Off days
+ 33 |  12. Back
+ 34 | """
+ 35 | 
+ 36 | EMPLOYEE_PAGE_SIZE = 15
+ 37 | 
+ 38 | 
+ 39 | def add_employee(db):
+ 40 |     """Collect an onboarding record; emp_id is generated from the name."""
+ 41 |     print("\nNew employee")
+ 42 |     first_name = input("First name (required, blank to cancel): ").strip()
+ 43 |     if not first_name:
+ 44 |         print("Cancelled. The first name is required.")
+ 45 |         return
+ 46 | 
+ 47 |     last_name = input("Second name / last name (required, blank to cancel): ").strip()
+ 48 |     if not last_name:
+ 49 |         print("Cancelled. The second name is required.")
+ 50 |         return
+ 51 | 
+ 52 |     middle_name = input("Third name (optional): ").strip()
+ 53 | 
+ 54 |     email = input("Email (required): ").strip().lower()
+ 55 |     if not email:
+ 56 |         print("Cancelled. An email is required.")
+ 57 |         return
+ 58 |     if "@" not in email or "." not in email.split("@")[-1]:
+ 59 |         print("That does not look like an email address. Nothing was added.")
+ 60 |         return
+ 61 | 
+ 62 |     phone = input("Phone (optional): ").strip()
+ 63 |     department = input("Department (blank for Unassigned): ").strip() or "Unassigned"
+ 64 |     job_title = input("Job title (blank for Unassigned): ").strip() or "Unassigned"
+ 65 |     hire_date = ask_date("Hire date")
+ 66 |     address = input("Address (optional): ").strip()
+ 67 |     on_days = input("On days (e.g. Mon-Fri, blank for Mon-Fri): ").strip() or "Mon-Fri"
+ 68 |     off_days = input("Off days (e.g. Sat-Sun, blank for Sat-Sun): ").strip() or "Sat-Sun"
+ 69 | 
+ 70 |     emp_id = db.generate_emp_id(first_name, last_name)
+ 71 | 
+ 72 |     added = db.add_employee(
+ 73 |         emp_id=emp_id,
+ 74 |         first_name=first_name,
+ 75 |         last_name=last_name,
+ 76 |         email=email,
+ 77 |         phone=phone or None,
+ 78 |         department=department,
+ 79 |         job_title=job_title,
+ 80 |         salary=None,
+ 81 |         hire_date=hire_date or None,
+ 82 |         address=address or None,
+ 83 |         middle_name=middle_name,
+ 84 |         on_days=on_days,
+ 85 |         off_days=off_days,
+ 86 |     )
+ 87 |     if added:
+ 88 |         print(f"Employee code: {emp_id} (permanent - it never changes)")
+ 89 | 
+ 90 | 
+ 91 | def print_employee_rows(employees):
+ 92 |     """Print a table of employees."""
+ 93 |     header = (f'{"Code":<8}  {"Name":<26}  {"Department":<12}  {"Job title":<16}  '
+ 94 |               f'{"Email":<24}  {"On days":<9}  {"Off days":<9}')
+ 95 |     print(header)
+ 96 |     print("-" * len(header))
+ 97 |     for employee in employees:
+ 98 |         print(f'{employee["emp_id"]:<8}  {shorten(employee_name(employee), 26):<26}  '
+ 99 |               f'{shorten(employee["department"], 12):<12}  '
+100 |               f'{shorten(employee["job_title"], 16):<16}  '
+101 |               f'{shorten(employee["email"], 24):<24}  '
+102 |               f'{shorten(employee["on_days"] or "-", 9):<9}  '
+103 |               f'{shorten(employee["off_days"] or "-", 9):<9}')
+104 |     print("-" * len(header))
+105 | 
+106 | 
+107 | def list_employees(db):
+108 |     """Show employees 15 at a time, no matter how many there are."""
+109 |     employees = db.get_all_employees()
+110 |     if not employees:
+111 |         print("\nThere are no employees yet. Choose option 1 to add one.")
+112 |         return
+113 | 
+114 |     pages = (len(employees) + EMPLOYEE_PAGE_SIZE - 1) // EMPLOYEE_PAGE_SIZE
+115 |     page = 1
+116 | 
+117 |     while True:
+118 |         start = (page - 1) * EMPLOYEE_PAGE_SIZE
+119 |         chunk = employees[start:start + EMPLOYEE_PAGE_SIZE]
+120 |         print(f"\nEmployees: {len(employees)} total (page {page} of {pages})")
+121 |         print_employee_rows(chunk)
+122 | 
+123 |         if pages == 1:
+124 |             break
+125 | 
+126 |         answer = input("Enter = next page, p = previous, q = quit: ").strip().lower()
+127 |         if answer == "q":
+128 |             break
+129 |         if answer == "p":
+130 |             page = max(1, page - 1)
+131 |         elif page == pages:
+132 |             break
+133 |         else:
+134 |             page += 1
+135 | 
+136 | 
+137 | def search_employees(db):
+138 |     """Find employees by code, name or email."""
+139 |     term = input("\nSearch by code, name or email: ").strip()
+140 |     if not term:
+141 |         print("Please enter something to search for.")
+142 |         return
+143 | 
+144 |     found = db.search_employees(term)
+145 |     if not found:
+146 |         print(f'\nNo employees match "{term}".')
+147 |         return
+148 | 
+149 |     print(f'\n{len(found)} employee(s) match "{term}":')
+150 |     print_employee_rows(found)
+151 | 
+152 | 
+153 | def edit_employee(db):
+154 |     """Change one field of an employee. The emp_id never changes."""
+155 |     code = input("\nEmployee code to edit (e.g. JD4821, 0 to cancel): ").strip().upper()
+156 |     if code in ("", "0"):
+157 |         print("Cancelled. Nothing was changed.")
+158 |         return
+159 |     if not ID_PATTERN.match(code):
+160 |         print("That is not a valid employee code. It looks like JD4821.")
+161 |         return
+162 | 
+163 |     employee = db.get_employee(code)
+164 |     if employee is None:
+165 |         print(f"There is no employee with code {code}.")
+166 |         return
+167 | 
+168 |     # field name -> (label, is required in the database)
+169 |     fields = {
+170 |         "1": ("first_name", "First name", True),
+171 |         "2": ("middle_name", "Third name", False),
+172 |         "3": ("last_name", "Second name / last name", True),
+173 |         "4": ("email", "Email", True),
+174 |         "5": ("phone", "Phone", False),
+175 |         "6": ("department", "Department", True),
+176 |         "7": ("job_title", "Job title", True),
+177 |         "8": ("hire_date", "Hire date", False),
+178 |         "9": ("address", "Address", False),
+179 |         "10": ("on_days", "On days", False),
+180 |         "11": ("off_days", "Off days", False),
+181 |     }
+182 | 
+183 |     while True:
+184 |         print(f'\nEditing {code}: {employee_name(employee)}')
+185 |         print(EMPLOYEE_EDIT_MENU)
+186 |         choice = input("Enter your choice (1-12): ").strip()
+187 | 
+188 |         if choice == "12":
+189 |             print("Done editing. The employee code is unchanged.")
+190 |             break
+191 | 
+192 |         if choice not in fields:
+193 |             print("Invalid choice. Please enter a number from 1 to 12.")
+194 |             continue
+195 | 
+196 |         field, label, required = fields[choice]
+197 |         current = employee.get(field) or ""
+198 | 
+199 |         if field == "hire_date":
+200 |             new_value = ask_date("New hire date", current)
+201 |         elif field == "email":
+202 |             new_value = input(f"New email [{current or 'none'}]: ").strip().lower()
+203 |             if not new_value:
+204 |                 print("Email was not changed.")
+205 |                 continue
+206 |             if "@" not in new_value or "." not in new_value.split("@")[-1]:
+207 |                 print("That does not look like an email address. Not changed.")
+208 |                 continue
+209 |         else:
+210 |             new_value = input(f"New {label.lower()} [{current or 'none'}]: ").strip()
+211 |             if not new_value and required:
+212 |                 print(f"{label} cannot be blank. Not changed.")
+213 |                 continue
+214 | 
+215 |         if db.update_employee_fields(code, **{field: new_value or None}):
+216 |             employee = db.get_employee(code)
+217 |             print(f"{label} updated.")
+218 |         else:
+219 |             print("Update failed; nothing was changed.")
+220 | 
+221 | 
+222 | def delete_employee(db, tasks):
+223 |     """Delete an employee after confirmation and unassign their tasks."""
+224 |     code = input("\nEmployee code to delete (e.g. JD4821, 0 to cancel): ").strip().upper()
+225 |     if code in ("", "0"):
+226 |         print("Cancelled. Nothing was deleted.")
+227 |         return
+228 |     if not ID_PATTERN.match(code):
+229 |         print("That is not a valid employee code. It looks like JD4821.")
+230 |         return
+231 | 
+232 |     employee = db.get_employee(code)
+233 |     if employee is None:
+234 |         print(f"There is no employee with code {code}.")
+235 |         return
+236 | 
+237 |     print(f'\n{employee_name(employee)} ({code})')
+238 |     answer = input("Delete this employee? Type y to confirm: ").strip().lower()
+239 |     if answer not in ("y", "yes"):
+240 |         print("Cancelled. Nothing was deleted.")
+241 |         return
+242 | 
+243 |     if not db.delete_employee_by_id(code):
+244 |         print("Nothing was deleted.")
+245 |         return
+246 | 
+247 |     db.retire_emp_id(code)
+248 | 
+249 |     unassigned = 0
+250 |     for task in tasks:
+251 |         if task["assignee"] == code:
+252 |             task["assignee"] = ""
+253 |             unassigned += 1
+254 |     if unassigned:
+255 |         save_tasks(tasks)
+256 |     print(f"Deleted employee {code}.")
+257 |     if unassigned:
+258 |         print(f"{unassigned} task(s) are now unassigned.")
+259 | 
+260 | 
+261 | def manage_employees(db, tasks):
+262 |     """Employee sub-menu: add, list, search, edit, delete."""
+263 |     while True:
+264 |         print(EMPLOYEE_MENU)
+265 |         choice = input("Enter your choice (1-6): ").strip()
+266 | 
+267 |         if choice == "1":
+268 |             add_employee(db)
+269 |         elif choice == "2":
+270 |             list_employees(db)
+271 |         elif choice == "3":
+272 |             search_employees(db)
+273 |         elif choice == "4":
+274 |             edit_employee(db)
+275 |         elif choice == "5":
+276 |             delete_employee(db, tasks)
+277 |         elif choice == "6":
+278 |             break
+279 |         else:
+280 |             print("Invalid choice. Please enter 1, 2, 3, 4, 5, or 6.")
+
+========================================================================
+FILE: employee_db.py   (469 lines)
+========================================================================
+  1 | import sqlite3
+  2 | import os
+  3 | import random
+  4 | import string
+  5 | from typing import Optional
+  6 | 
+  7 | DB_NAME = "employees.db"
+  8 | 
+  9 | class EmployeeDB:
+ 10 |     def __init__(self, db_name: str = DB_NAME):
+ 11 |         self.db_name = db_name
+ 12 |         self.init_db()
+ 13 |     
+ 14 |     def init_db(self):
+ 15 |         """Initialize the database and create employees table if it doesn't exist"""
+ 16 |         conn = sqlite3.connect(self.db_name)
+ 17 |         cursor = conn.cursor()
+ 18 |         
+ 19 |         cursor.execute('''
+ 20 |             CREATE TABLE IF NOT EXISTS employees (
+ 21 |                 id INTEGER PRIMARY KEY AUTOINCREMENT,
+ 22 |                 emp_id TEXT UNIQUE NOT NULL,
+ 23 |                 first_name TEXT NOT NULL,
+ 24 |                 last_name TEXT NOT NULL,
+ 25 |                 email TEXT UNIQUE NOT NULL,
+ 26 |                 phone TEXT,
+ 27 |                 department TEXT NOT NULL,
+ 28 |                 job_title TEXT NOT NULL,
+ 29 |                 salary REAL,
+ 30 |                 hire_date TEXT,
+ 31 |                 address TEXT
+ 32 |             )
+ 33 |         ''')
+ 34 | 
+ 35 |         # Upgrade older databases in place: add the Stage 3 columns if missing.
+ 36 |         existing_columns = {row[1] for row in cursor.execute("PRAGMA table_info(employees)")}
+ 37 |         for column, column_type in (
+ 38 |             ("middle_name", "TEXT"),
+ 39 |             ("on_days", "TEXT"),
+ 40 |             ("off_days", "TEXT"),
+ 41 |         ):
+ 42 |             if column not in existing_columns:
+ 43 |                 cursor.execute(f"ALTER TABLE employees ADD COLUMN {column} {column_type}")
+ 44 | 
+ 45 |         # Codes of deleted employees. They are never issued again, so an
+ 46 |         # emp_id always points to the same person it was first given to.
+ 47 |         cursor.execute('''
+ 48 |             CREATE TABLE IF NOT EXISTS retired_emp_ids (
+ 49 |                 emp_id TEXT PRIMARY KEY
+ 50 |             )
+ 51 |         ''')
+ 52 | 
+ 53 |         conn.commit()
+ 54 |         conn.close()
+ 55 |     
+ 56 |     def add_employee(self, emp_id: str, first_name: str, last_name: str, 
+ 57 |                     email: str, phone: str, department: str, job_title: str,
+ 58 |                     salary: float, hire_date: str, address: str,
+ 59 |                     middle_name: str = "", on_days: str = "", off_days: str = ""):
+ 60 |         """Add a new employee to the database"""
+ 61 |         conn = sqlite3.connect(self.db_name)
+ 62 |         cursor = conn.cursor()
+ 63 |         
+ 64 |         try:
+ 65 |             cursor.execute('''
+ 66 |                 INSERT INTO employees 
+ 67 |                 (emp_id, first_name, last_name, email, phone, department, 
+ 68 |                  job_title, salary, hire_date, address, middle_name, on_days, off_days)
+ 69 |                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ 70 |             ''', (emp_id, first_name, last_name, email, phone, department,
+ 71 |                   job_title, salary, hire_date, address, middle_name, on_days, off_days))
+ 72 |             
+ 73 |             conn.commit()
+ 74 |             print(f"\nEmployee {first_name} {last_name} (ID: {emp_id}) added successfully!")
+ 75 |             return True
+ 76 |         except sqlite3.IntegrityError as e:
+ 77 |             print(f"\nError: {e}")
+ 78 |             print("Employee ID or Email might already exist.")
+ 79 |             return False
+ 80 |         finally:
+ 81 |             conn.close()
+ 82 | 
+ 83 |     def generate_emp_id(self, first_name: str, last_name: str) -> str:
+ 84 |         """Build an ID like JD4821 from the initials, unique in the database."""
+ 85 |         initials = ""
+ 86 |         for part in (first_name, last_name):
+ 87 |             part = part.strip()
+ 88 |             if part:
+ 89 |                 letter = part[0].upper()
+ 90 |                 initials += letter if letter in string.ascii_uppercase else random.choice(string.ascii_uppercase)
+ 91 |             else:
+ 92 |                 initials += random.choice(string.ascii_uppercase)
+ 93 | 
+ 94 |         conn = sqlite3.connect(self.db_name)
+ 95 |         used = {row[0] for row in conn.execute("SELECT emp_id FROM employees")}
+ 96 |         # Deleted employees' codes stay burned forever.
+ 97 |         used.update(row[0] for row in conn.execute("SELECT emp_id FROM retired_emp_ids"))
+ 98 |         conn.close()
+ 99 | 
+100 |         while True:
+101 |             candidate = initials + "".join(random.sample(string.digits, 4))
+102 |             if candidate not in used:
+103 |                 return candidate
+104 | 
+105 |     def get_all_employees(self):
+106 |         """Return every employee as a list of dicts, ordered by emp_id."""
+107 |         conn = sqlite3.connect(self.db_name)
+108 |         conn.row_factory = sqlite3.Row
+109 |         rows = conn.execute("SELECT * FROM employees ORDER BY emp_id").fetchall()
+110 |         conn.close()
+111 |         return [dict(row) for row in rows]
+112 | 
+113 |     def search_employees(self, term: str):
+114 |         """Return employees whose ID, name or email contains the search term."""
+115 |         conn = sqlite3.connect(self.db_name)
+116 |         conn.row_factory = sqlite3.Row
+117 |         pattern = f"%{term}%"
+118 |         rows = conn.execute('''
+119 |             SELECT * FROM employees
+120 |             WHERE emp_id LIKE ? OR first_name LIKE ? OR middle_name LIKE ?
+121 |                OR last_name LIKE ? OR email LIKE ?
+122 |             ORDER BY emp_id
+123 |         ''', (pattern, pattern, pattern, pattern, pattern)).fetchall()
+124 |         conn.close()
+125 |         return [dict(row) for row in rows]
+126 | 
+127 |     def count_employees(self) -> int:
+128 |         """Return the total number of employees (no practical limit)."""
+129 |         conn = sqlite3.connect(self.db_name)
+130 |         total = conn.execute("SELECT COUNT(*) FROM employees").fetchone()[0]
+131 |         conn.close()
+132 |         return total
+133 | 
+134 |     def get_employee(self, emp_id: str):
+135 |         """Return one employee as a dict, or None if the code is unknown."""
+136 |         conn = sqlite3.connect(self.db_name)
+137 |         conn.row_factory = sqlite3.Row
+138 |         row = conn.execute(
+139 |             "SELECT * FROM employees WHERE emp_id = ?", (emp_id.upper(),)
+140 |         ).fetchone()
+141 |         conn.close()
+142 |         return dict(row) if row else None
+143 | 
+144 |     def update_employee_fields(self, emp_id: str, **fields) -> bool:
+145 |         """Update the given columns of one employee. Returns True if updated."""
+146 |         allowed = {"first_name", "middle_name", "last_name", "email", "phone",
+147 |                    "department", "job_title", "hire_date", "address",
+148 |                    "on_days", "off_days"}
+149 |         updates = {key: value for key, value in fields.items() if key in allowed}
+150 |         if not updates:
+151 |             return False
+152 | 
+153 |         conn = sqlite3.connect(self.db_name)
+154 |         try:
+155 |             assignments = ", ".join(f"{key} = ?" for key in updates)
+156 |             cursor = conn.execute(
+157 |                 f"UPDATE employees SET {assignments} WHERE emp_id = ?",
+158 |                 (*updates.values(), emp_id.upper()),
+159 |             )
+160 |             conn.commit()
+161 |             return cursor.rowcount > 0
+162 |         except sqlite3.IntegrityError as error:
+163 |             print(f"\nError: {error}")
+164 |             print("Email might already belong to another employee.")
+165 |             return False
+166 |         finally:
+167 |             conn.close()
+168 | 
+169 |     def delete_employee_by_id(self, emp_id: str) -> bool:
+170 |         """Delete one employee without prompting. Returns True if deleted."""
+171 |         conn = sqlite3.connect(self.db_name)
+172 |         cursor = conn.execute("DELETE FROM employees WHERE emp_id = ?", (emp_id.upper(),))
+173 |         conn.commit()
+174 |         deleted = cursor.rowcount > 0
+175 |         conn.close()
+176 |         return deleted
+177 | 
+178 |     def retire_emp_id(self, emp_id: str):
+179 |         """Remember a deleted employee's code so it is never issued again."""
+180 |         conn = sqlite3.connect(self.db_name)
+181 |         conn.execute(
+182 |             "INSERT OR IGNORE INTO retired_emp_ids (emp_id) VALUES (?)",
+183 |             (emp_id.upper(),),
+184 |         )
+185 |         conn.commit()
+186 |         conn.close()
+187 | 
+188 |     def get_retired_emp_ids(self) -> set:
+189 |         """Return the employee codes that are retired and can never come back."""
+190 |         conn = sqlite3.connect(self.db_name)
+191 |         rows = conn.execute("SELECT emp_id FROM retired_emp_ids").fetchall()
+192 |         conn.close()
+193 |         return {row[0] for row in rows}
+194 | 
+195 |     def view_all_employees(self):
+196 |         """View all employees in the database"""
+197 |         conn = sqlite3.connect(self.db_name)
+198 |         cursor = conn.cursor()
+199 |         
+200 |         cursor.execute('SELECT id, emp_id, first_name, last_name, email, phone, department, job_title, salary, hire_date, address FROM employees ORDER BY id')
+201 |         employees = cursor.fetchall()
+202 |         
+203 |         conn.close()
+204 |         
+205 |         if not employees:
+206 |             print("\nNo employees found in the database.")
+207 |             return
+208 |         
+209 |         print("\n" + "="*120)
+210 |         print(f"{'ID':<5} {'Emp ID':<10} {'Name':<20} {'Email':<30} {'Phone':<15} {'Department':<15} {'Job Title':<20} {'Salary':<12} {'Hire Date':<12}")
+211 |         print("="*120)
+212 |         
+213 |         for emp in employees:
+214 |             emp_id_db, emp_id, first_name, last_name, email, phone, department, job_title, salary, hire_date, address = emp
+215 |             full_name = f"{first_name} {last_name}"
+216 |             salary_str = f"${salary:,.2f}" if salary else "N/A"
+217 |             phone_str = phone if phone else "N/A"
+218 |             hire_str = hire_date if hire_date else "N/A"
+219 |             print(f"{emp_id_db:<5} {emp_id:<10} {full_name:<20} {email:<30} {phone_str:<15} {department:<15} {job_title:<20} {salary_str:<12} {hire_str:<12}")
+220 |         
+221 |         print("="*120)
+222 |         print(f"Total employees: {len(employees)}\n")
+223 |     
+224 |     def search_employee(self, search_term: str):
+225 |         """Search for an employee by ID, name, or email"""
+226 |         conn = sqlite3.connect(self.db_name)
+227 |         cursor = conn.cursor()
+228 |         
+229 |         cursor.execute('''
+230 |             SELECT id, emp_id, first_name, last_name, email, phone, department, job_title, salary, hire_date, address
+231 |             FROM employees 
+232 |             WHERE emp_id LIKE ? OR first_name LIKE ? OR middle_name LIKE ?
+233 |                OR last_name LIKE ? OR email LIKE ?
+234 |             ORDER BY id
+235 |         ''', (f'%{search_term}%', f'%{search_term}%', f'%{search_term}%',
+236 |               f'%{search_term}%', f'%{search_term}%'))
+237 |         
+238 |         employees = cursor.fetchall()
+239 |         conn.close()
+240 |         
+241 |         if not employees:
+242 |             print(f"\nNo employees found matching '{search_term}'.")
+243 |             return
+244 |         
+245 |         print("\n" + "="*120)
+246 |         print(f"{'ID':<5} {'Emp ID':<10} {'Name':<20} {'Email':<30} {'Phone':<15} {'Department':<15} {'Job Title':<20} {'Salary':<12} {'Hire Date':<12}")
+247 |         print("="*120)
+248 |         
+249 |         for emp in employees:
+250 |             emp_id_db, emp_id, first_name, last_name, email, phone, department, job_title, salary, hire_date, address = emp
+251 |             full_name = f"{first_name} {last_name}"
+252 |             salary_str = f"${salary:,.2f}" if salary else "N/A"
+253 |             phone_str = phone if phone else "N/A"
+254 |             hire_str = hire_date if hire_date else "N/A"
+255 |             print(f"{emp_id_db:<5} {emp_id:<10} {full_name:<20} {email:<30} {phone_str:<15} {department:<15} {job_title:<20} {salary_str:<12} {hire_str:<12}")
+256 |         
+257 |         print("="*120)
+258 |         print(f"Found {len(employees)} employee(s)\n")
+259 |     
+260 |     def update_employee(self, emp_id: str):
+261 |         """Update an employee's information"""
+262 |         conn = sqlite3.connect(self.db_name)
+263 |         cursor = conn.cursor()
+264 |         
+265 |         cursor.execute('SELECT * FROM employees WHERE emp_id = ?', (emp_id,))
+266 |         employee = cursor.fetchone()
+267 |         
+268 |         if not employee:
+269 |             print(f"\nEmployee with ID '{emp_id}' not found.")
+270 |             conn.close()
+271 |             return False
+272 |         
+273 |         print(f"\nUpdating employee: {employee[2]} {employee[3]} (Current values shown)")
+274 |         print("Leave blank to keep current value.\n")
+275 |         
+276 |         # Get new values
+277 |         new_phone = input(f"Phone [{employee[5] or 'N/A'}]: ").strip() or employee[5]
+278 |         new_department = input(f"Department [{employee[6]}]: ").strip() or employee[6]
+279 |         new_job_title = input(f"Job Title [{employee[7]}]: ").strip() or employee[7]
+280 |         new_salary = input(f"Salary [{employee[8]}]: ").strip()
+281 |         new_salary = float(new_salary) if new_salary else employee[8]
+282 |         new_address = input(f"Address [{employee[10] or 'N/A'}]: ").strip() or employee[10]
+283 |         
+284 |         try:
+285 |             cursor.execute('''
+286 |                 UPDATE employees 
+287 |                 SET phone = ?, department = ?, job_title = ?, salary = ?, address = ?
+288 |                 WHERE emp_id = ?
+289 |             ''', (new_phone, new_department, new_job_title, new_salary, new_address, emp_id))
+290 |             
+291 |             conn.commit()
+292 |             print(f"\nEmployee {emp_id} updated successfully!")
+293 |             return True
+294 |         except Exception as e:
+295 |             print(f"\nError updating employee: {e}")
+296 |             return False
+297 |         finally:
+298 |             conn.close()
+299 |     
+300 |     def delete_employee(self, emp_id: str):
+301 |         """Delete an employee from the database"""
+302 |         conn = sqlite3.connect(self.db_name)
+303 |         cursor = conn.cursor()
+304 |         
+305 |         cursor.execute('SELECT first_name, last_name FROM employees WHERE emp_id = ?', (emp_id,))
+306 |         employee = cursor.fetchone()
+307 |         
+308 |         if not employee:
+309 |             print(f"\nEmployee with ID '{emp_id}' not found.")
+310 |             conn.close()
+311 |             return False
+312 |         
+313 |         confirm = input(f"\nAre you sure you want to delete {employee[0]} {employee[1]} (ID: {emp_id})? (y/n): ").strip().lower()
+314 |         
+315 |         if confirm == 'y':
+316 |             cursor.execute('DELETE FROM employees WHERE emp_id = ?', (emp_id,))
+317 |             conn.commit()
+318 |             print(f"\nEmployee {emp_id} deleted successfully!")
+319 |             return True
+320 |         else:
+321 |             print("\nDeletion cancelled.")
+322 |             return False
+323 |         
+324 |         conn.close()
+325 |     
+326 |     def get_statistics(self):
+327 |         """Get database statistics"""
+328 |         conn = sqlite3.connect(self.db_name)
+329 |         cursor = conn.cursor()
+330 |         
+331 |         cursor.execute('SELECT COUNT(*) FROM employees')
+332 |         total = cursor.fetchone()[0]
+333 |         
+334 |         cursor.execute('SELECT department, COUNT(*) FROM employees GROUP BY department')
+335 |         dept_stats = cursor.fetchall()
+336 |         
+337 |         cursor.execute('SELECT AVG(salary), MIN(salary), MAX(salary) FROM employees WHERE salary IS NOT NULL')
+338 |         salary_stats = cursor.fetchone()
+339 |         
+340 |         conn.close()
+341 |         
+342 |         print("\n" + "="*50)
+343 |         print("EMPLOYEE DATABASE STATISTICS")
+344 |         print("="*50)
+345 |         print(f"Total Employees: {total}")
+346 |         print("\nEmployees by Department:")
+347 |         for dept, count in dept_stats:
+348 |             print(f"  - {dept}: {count}")
+349 |         if salary_stats[0]:
+350 |             print(f"\nSalary Statistics:")
+351 |             print(f"  - Average: ${salary_stats[0]:,.2f}")
+352 |             print(f"  - Minimum: ${salary_stats[1]:,.2f}")
+353 |             print(f"  - Maximum: ${salary_stats[2]:,.2f}")
+354 |         print("="*50 + "\n")
+355 | 
+356 | def clear_screen():
+357 |     """Clear the terminal screen"""
+358 |     os.system('cls' if os.name == 'nt' else 'clear')
+359 | 
+360 | def main():
+361 |     db = EmployeeDB()
+362 |     
+363 |     while True:
+364 |         clear_screen()
+365 |         print("="*50)
+366 |         print("EMPLOYEE DATABASE MANAGEMENT SYSTEM")
+367 |         print("="*50)
+368 |         print("1. Add New Employee")
+369 |         print("2. View All Employees")
+370 |         print("3. Search Employee")
+371 |         print("4. Update Employee")
+372 |         print("5. Delete Employee")
+373 |         print("6. View Statistics")
+374 |         print("7. Exit")
+375 |         print("="*50)
+376 |         
+377 |         choice = input("\nEnter your choice (1-7): ").strip()
+378 |         
+379 |         if choice == '1':
+380 |             clear_screen()
+381 |             print("="*50)
+382 |             print("ADD NEW EMPLOYEE")
+383 |             print("="*50)
+384 |             
+385 |             try:
+386 |                 emp_id = input("Employee ID (e.g., EMP001): ").strip().upper()
+387 |                 first_name = input("First Name: ").strip()
+388 |                 last_name = input("Last Name: ").strip()
+389 |                 email = input("Email: ").strip().lower()
+390 |                 phone = input("Phone (optional): ").strip() or None
+391 |                 department = input("Department: ").strip()
+392 |                 job_title = input("Job Title: ").strip()
+393 |                 salary_input = input("Salary (optional): ").strip()
+394 |                 salary = float(salary_input) if salary_input else None
+395 |                 hire_date = input("Hire Date (YYYY-MM-DD, optional): ").strip() or None
+396 |                 address = input("Address (optional): ").strip() or None
+397 |                 
+398 |                 if not all([emp_id, first_name, last_name, email, department, job_title]):
+399 |                     print("\nError: Employee ID, First Name, Last Name, Email, Department, and Job Title are required.")
+400 |                 else:
+401 |                     db.add_employee(emp_id, first_name, last_name, email, phone, 
+402 |                                   department, job_title, salary, hire_date, address)
+403 |             
+404 |             except ValueError:
+405 |                 print("\nError: Invalid salary format. Please enter a number.")
+406 |             except Exception as e:
+407 |                 print(f"\nError: {e}")
+408 |             
+409 |             input("\nPress Enter to continue...")
+410 |         
+411 |         elif choice == '2':
+412 |             clear_screen()
+413 |             print("VIEW ALL EMPLOYEES")
+414 |             db.view_all_employees()
+415 |             input("Press Enter to continue...")
+416 |         
+417 |         elif choice == '3':
+418 |             clear_screen()
+419 |             print("="*50)
+420 |             print("SEARCH EMPLOYEE")
+421 |             print("="*50)
+422 |             search_term = input("Enter Employee ID, Name, or Email: ").strip()
+423 |             if search_term:
+424 |                 db.search_employee(search_term)
+425 |             else:
+426 |                 print("\nPlease enter a search term.")
+427 |             input("Press Enter to continue...")
+428 |         
+429 |         elif choice == '4':
+430 |             clear_screen()
+431 |             print("="*50)
+432 |             print("UPDATE EMPLOYEE")
+433 |             print("="*50)
+434 |             emp_id = input("Enter Employee ID to update: ").strip().upper()
+435 |             if emp_id:
+436 |                 db.update_employee(emp_id)
+437 |             else:
+438 |                 print("\nPlease enter an Employee ID.")
+439 |             input("Press Enter to continue...")
+440 |         
+441 |         elif choice == '5':
+442 |             clear_screen()
+443 |             print("="*50)
+444 |             print("DELETE EMPLOYEE")
+445 |             print("="*50)
+446 |             emp_id = input("Enter Employee ID to delete: ").strip().upper()
+447 |             if emp_id:
+448 |                 db.delete_employee(emp_id)
+449 |             else:
+450 |                 print("\nPlease enter an Employee ID.")
+451 |             input("Press Enter to continue...")
+452 |         
+453 |         elif choice == '6':
+454 |             clear_screen()
+455 |             db.get_statistics()
+456 |             input("Press Enter to continue...")
+457 |         
+458 |         elif choice == '7':
+459 |             clear_screen()
+460 |             print("Thank you for using the Employee Database Management System!")
+461 |             print("Goodbye!")
+462 |             break
+463 |         
+464 |         else:
+465 |             print("\nInvalid choice. Please enter a number between 1-7.")
+466 |             input("Press Enter to continue...")
+467 | 
+468 | if __name__ == "__main__":
+469 |     main()
+
+========================================================================
+FILE: task_tracker.py   (99 lines)
+========================================================================
+ 1 | """Personal Task Tracker - entry point.
+ 2 | 
+ 3 | Tasks: ID, title, description, priority, category, status, created date,
+ 4 | due date, assignee. The user fills in the fields; the program starts with no
+ 5 | tasks.
+ 6 | 
+ 7 | Employees live in employees.db (SQLite, through employee_db.py) and have:
+ 8 | first name, optional third name, second/last name, auto-generated emp_id
+ 9 | (first + last initials + 4 digits, e.g. JD4821), email, phone, department,
+10 | job title, hire date, address, on days and off days. There is no limit on
+11 | how many employees can be stored.
+12 | 
+13 | Task IDs are codes like "AB1234". IDs are generated once, never changed
+14 | and never reused.
+15 | 
+16 | The code is split by responsibility:
+17 |   common.py         shared validation and formatting helpers
+18 |   task_store.py     task model, permanent IDs and tasks.json storage
+19 |   task_menu.py      task screens
+20 |   employee_menu.py  employee screens
+21 |   employee_db.py    employee SQLite storage
+22 | """
+23 | 
+24 | from pathlib import Path
+25 | 
+26 | from employee_db import EmployeeDB
+27 | from employee_menu import manage_employees
+28 | from task_menu import (
+29 |     add_task,
+30 |     change_status,
+31 |     delete_task,
+32 |     edit_task,
+33 |     filter_tasks_by_employee,
+34 |     show_task_details,
+35 |     view_tasks,
+36 | )
+37 | from task_store import load_tasks, save_tasks
+38 | 
+39 | EMPLOYEES_DB = Path(__file__).with_name("employees.db")
+40 | 
+41 | WELCOME_MESSAGE = "Welcome to Personal Task Tracker"
+42 | 
+43 | MENU = """
+44 | What would you like to do?
+45 |   1. Add a task
+46 |   2. View tasks
+47 |   3. View task details
+48 |   4. Change a task's status
+49 |   5. Edit a task
+50 |   6. Delete a task
+51 |   7. View tasks for an employee
+52 |   8. Manage employees
+53 |   9. Exit
+54 | """
+55 | 
+56 | 
+57 | def main():
+58 |     print("=" * 60)
+59 |     print(WELCOME_MESSAGE)
+60 |     print("=" * 60)
+61 | 
+62 |     tasks = load_tasks()
+63 |     db = EmployeeDB(str(EMPLOYEES_DB))
+64 | 
+65 |     # Keep showing the menu until the user chooses to exit.
+66 |     while True:
+67 |         print(MENU)
+68 |         choice = input("Enter your choice (1-9): ").strip()
+69 | 
+70 |         if choice == "1":
+71 |             add_task(tasks, db)
+72 |         elif choice == "2":
+73 |             view_tasks(tasks)
+74 |         elif choice == "3":
+75 |             show_task_details(tasks, db)
+76 |         elif choice == "4":
+77 |             change_status(tasks)
+78 |         elif choice == "5":
+79 |             edit_task(tasks, db)
+80 |         elif choice == "6":
+81 |             delete_task(tasks)
+82 |         elif choice == "7":
+83 |             filter_tasks_by_employee(tasks, db)
+84 |         elif choice == "8":
+85 |             manage_employees(db, tasks)
+86 |         elif choice == "9":
+87 |             save_tasks(tasks)
+88 |             print("\nYour tasks have been saved. Goodbye!")
+89 |             break
+90 |         else:
+91 |             print("Invalid choice. Please enter 1, 2, 3, 4, 5, 6, 7, 8, or 9.")
+92 | 
+93 | 
+94 | if __name__ == "__main__":
+95 |     try:
+96 |         main()
+97 |     except (KeyboardInterrupt, EOFError):
+98 |         # Ctrl+C or the input stream ending should not dump a traceback.
+99 |         print("\n\nInterrupted. Your tasks are already saved. Goodbye!")
+
+========================================================================
+QUICK INDEX (file:line  definition)
+========================================================================
+common.py:14  def clean_text(value, default=""): (72 lines total)
+common.py:19  def clean_choice(value, choices, default): (72 lines total)
+common.py:28  def clean_date(value): (72 lines total)
+common.py:39  def clean_id(value): (72 lines total)
+common.py:49  def shorten(text, width): (72 lines total)
+common.py:56  def ask_date(label="Due date", default=""): (72 lines total)
+common.py:69  def employee_name(employee): (72 lines total)
+task_store.py:33  def generate_task_id(used_ids): (174 lines total)
+task_store.py:43  def build_task(task_id, title, description="", priority=DEFAULT_PRIORITY, (174 lines total)
+task_store.py:60  def load_tasks(path=TASKS_FILE): (174 lines total)
+task_store.py:128  def save_tasks(tasks, path=TASKS_FILE): (174 lines total)
+task_store.py:157  def retire_task_id(task_id): (174 lines total)
+task_store.py:164  def new_task_id(tasks): (174 lines total)
+task_store.py:169  def find_task(tasks, task_id): (174 lines total)
+task_menu.py:43  def ask_for_task(tasks, action): (326 lines total)
+task_menu.py:62  def ask_priority(default=DEFAULT_PRIORITY): (326 lines total)
+task_menu.py:74  def ask_status(default="To do"): (326 lines total)
+task_menu.py:86  def ask_assignee(db, current=""): (326 lines total)
+task_menu.py:106  def add_task(tasks, db): (326 lines total)
+task_menu.py:140  def print_task_rows(tasks): (326 lines total)
+task_menu.py:153  def view_tasks(tasks): (326 lines total)
+task_menu.py:163  def show_task_details(tasks, db): (326 lines total)
+task_menu.py:194  def change_status(tasks): (326 lines total)
+task_menu.py:223  def edit_task(tasks, db): (326 lines total)
+task_menu.py:279  def delete_task(tasks): (326 lines total)
+task_menu.py:301  def filter_tasks_by_employee(tasks, db): (326 lines total)
+employee_menu.py:39  def add_employee(db): (280 lines total)
+employee_menu.py:91  def print_employee_rows(employees): (280 lines total)
+employee_menu.py:107  def list_employees(db): (280 lines total)
+employee_menu.py:137  def search_employees(db): (280 lines total)
+employee_menu.py:153  def edit_employee(db): (280 lines total)
+employee_menu.py:222  def delete_employee(db, tasks): (280 lines total)
+employee_menu.py:261  def manage_employees(db, tasks): (280 lines total)
+employee_db.py:9  class EmployeeDB: (469 lines total)
+employee_db.py:10    def __init__(self, db_name: str = DB_NAME):
+employee_db.py:14    def init_db(self):
+employee_db.py:56    def add_employee(self, emp_id: str, first_name: str, last_name: str,
+employee_db.py:83    def generate_emp_id(self, first_name: str, last_name: str) -> str:
+employee_db.py:105    def get_all_employees(self):
+employee_db.py:113    def search_employees(self, term: str):
+employee_db.py:127    def count_employees(self) -> int:
+employee_db.py:134    def get_employee(self, emp_id: str):
+employee_db.py:144    def update_employee_fields(self, emp_id: str, **fields) -> bool:
+employee_db.py:169    def delete_employee_by_id(self, emp_id: str) -> bool:
+employee_db.py:178    def retire_emp_id(self, emp_id: str):
+employee_db.py:188    def get_retired_emp_ids(self) -> set:
+employee_db.py:195    def view_all_employees(self):
+employee_db.py:224    def search_employee(self, search_term: str):
+employee_db.py:260    def update_employee(self, emp_id: str):
+employee_db.py:300    def delete_employee(self, emp_id: str):
+employee_db.py:326    def get_statistics(self):
+employee_db.py:356  def clear_screen(): (469 lines total)
+employee_db.py:360  def main(): (469 lines total)
+task_tracker.py:57  def main(): (99 lines total)

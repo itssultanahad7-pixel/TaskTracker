@@ -1,0 +1,18 @@
+# Python bytecode & test caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Local runtime databases & backups (auto-created on first run)
+employees.db
+tasks.json
+*.tmp
+backups/
+
+# Editor / OS clutter
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log
