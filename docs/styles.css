@@ -7,49 +7,196 @@ body {
 }
 .hidden { display: none !important; }
 
-/* Login */
+/* ================= LOGIN PAGE (DARK RADIAL STYLE) ================= */
 .login-page {
+  position: relative;
   min-height: 100vh;
+  background: #1c2434;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
   padding: 24px;
+  overflow: hidden;
 }
-.brand-top { text-align: center; margin-bottom: 24px; }
-.brand-mark {
-  width: 46px; height: 46px; border-radius: 12px;
-  background: #2563eb; color: #fff; font-weight: 800; font-size: 24px;
-  display: inline-flex; align-items: center; justify-content: center; margin-bottom: 10px;
-}
-.brand-top h1 { font-size: 28px; color: #0f172a; }
-.brand-top p { color: #64748b; margin-top: 6px; }
 
-.login-card {
-  width: 100%; max-width: 430px; background: #fff; border-radius: 16px;
-  padding: 28px; box-shadow: 0 10px 30px rgba(15,23,42,0.08); border: 1px solid #e2e8f0;
+/* Radial tick ring */
+.tick-ring {
+  position: absolute;
+  width: 560px;
+  height: 560px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(255, 255, 255, 0.78) 0deg 1.6deg,
+    transparent 1.6deg 5.2deg
+  );
+  -webkit-mask-image: radial-gradient(circle, transparent 58%, #000 59%, #000 100%, transparent 100%);
+  mask-image: radial-gradient(circle, transparent 58%, #000 59%, #000 100%, transparent 100%);
+  opacity: 0.75;
+  pointer-events: none;
 }
-.role-tabs {
-  display: grid; grid-template-columns: 1fr 1fr; background: #f1f5f9;
-  padding: 4px; border-radius: 10px; margin-bottom: 20px;
-}
-.role-tab {
-  border: none; background: transparent; padding: 10px; border-radius: 8px;
-  font-weight: 600; color: #64748b; cursor: pointer;
-}
-.role-tab.active { background: #fff; color: #0f172a; box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
 
-.login-card label { display: block; font-weight: 600; margin-bottom: 6px; font-size: 14px; }
-.login-card input {
-  width: 100%; padding: 11px 12px; border: 1px solid #cbd5e1; border-radius: 8px;
-  font-size: 14px; margin-bottom: 8px;
+/* Orange glowing arc on bottom-left of ring */
+.tick-ring::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 65deg,
+    transparent 0deg,
+    #ff9d00 25deg,
+    #ffd166 90deg,
+    transparent 120deg
+  );
+  -webkit-mask-image: radial-gradient(circle, transparent 58%, #000 59%, #000 100%, transparent 100%);
+  mask-image: radial-gradient(circle, transparent 58%, #000 59%, #000 100%, transparent 100%);
+  filter: drop-shadow(0 0 12px rgba(255, 157, 0, 0.75));
 }
-.login-card small { display: block; color: #64748b; margin-bottom: 16px; font-size: 12px; }
-.login-message { margin-top: 12px; font-size: 13px; color: #dc2626; min-height: 18px; }
-.login-footer { margin-top: 18px; text-align: center; color: #64748b; font-size: 13px; }
-.link-btn {
-  display: block; margin: 8px auto 0; background: none; border: none;
-  color: #2563eb; cursor: pointer; font-weight: 600; text-decoration: underline;
+
+.login-content {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 310px;
+  text-align: center;
+}
+
+.login-title {
+  color: #ff9d00;
+  font-size: 28px;
+  font-weight: 800;
+  margin-bottom: 18px;
+  letter-spacing: 0.5px;
+}
+
+/* Role toggle inside ring */
+.dark-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: rgba(15, 20, 30, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  padding: 4px;
+  border-radius: 999px;
+  margin-bottom: 18px;
+}
+.dark-tabs .role-tab {
+  border: none;
+  background: transparent;
+  padding: 8px;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 13px;
+  color: #94a3b8;
+  cursor: pointer;
+}
+.dark-tabs .role-tab.active {
+  background: #ff9d00;
+  color: #141923;
+  box-shadow: 0 0 12px rgba(255, 157, 0, 0.55);
+}
+
+/* Input pills */
+.dark-login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.pill-input {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.pill-input input {
+  width: 100%;
+  background: #222b3c;
+  border: 1.5px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  padding: 12px 42px 12px 18px;
+  color: #f8fafc;
+  font-size: 14px;
+  outline: none;
+  margin: 0;
+}
+.pill-input input::placeholder {
+  color: #cbd5e1;
+}
+.pill-input input:focus {
+  border-color: #ff9d00;
+  box-shadow: 0 0 10px rgba(255, 157, 0, 0.35);
+}
+.pill-input .input-icon {
+  position: absolute;
+  right: 15px;
+  font-size: 14px;
+  color: #94a3b8;
+  pointer-events: none;
+}
+
+/* Glowing Orange Login Button with dark cutout */
+.glow-login-btn {
+  position: relative;
+  width: 100%;
+  height: 44px;
+  border: none;
+  border-radius: 999px;
+  background: #ff9d00;
+  color: #fff;
+  font-weight: 800;
+  font-size: 15px;
+  letter-spacing: 1.5px;
+  cursor: pointer;
+  overflow: hidden;
+  box-shadow: 0 0 28px rgba(255, 157, 0, 0.75), 0 0 60px rgba(255, 157, 0, 0.3);
+  margin-top: 6px;
+}
+.glow-login-btn:hover {
+  background: #ffab1a;
+}
+.glow-login-btn .btn-cutout {
+  position: absolute;
+  right: -18px;
+  top: -6px;
+  width: 72px;
+  height: 56px;
+  background: #1c2434;
+  transform: rotate(-24deg);
+  border-left: 2px solid rgba(255, 255, 255, 0.2);
+}
+
+.login-message {
+  margin-top: 12px;
+  font-size: 13px;
+  color: #f87171;
+  min-height: 18px;
+}
+
+.dark-footer {
+  margin-top: 16px;
+  color: #cbd5e1;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.dark-link {
+  display: inline-block;
+  margin-top: 6px;
+  background: none;
+  border: none;
+  color: #ff9d00;
+  cursor: pointer;
+  font-weight: 600;
+  text-decoration: underline;
+  font-size: 12px;
+}
+
+@media (max-width: 600px) {
+  .tick-ring {
+    width: 360px;
+    height: 360px;
+  }
+  .login-content {
+    max-width: 250px;
+  }
 }
 
 /* Buttons */

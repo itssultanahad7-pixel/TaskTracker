@@ -7,41 +7,45 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div id="loginView" class="login-page">
-    <div class="brand-top">
-      <div class="brand-mark">✓</div>
-      <h1>TaskTracker</h1>
-      <p>Choose your role to continue to your workspace</p>
-    </div>
+      <div id="loginView" class="login-page">
+    <!-- Radial Tick Ring -->
+    <div class="tick-ring" aria-hidden="true"></div>
 
-    <div class="login-card">
-      <div class="role-tabs">
+    <div class="login-content">
+      <h1 class="login-title">Login</h1>
+
+      <div class="role-tabs dark-tabs">
         <button id="tabEmployee" class="role-tab active" type="button">Employee</button>
         <button id="tabAdmin" class="role-tab" type="button">Admin</button>
       </div>
 
-      <form id="loginForm">
+      <form id="loginForm" class="dark-login-form">
         <div id="employeeFields">
-          <label for="employeeCodeInput">Employee Code</label>
-          <input id="employeeCodeInput" type="text" placeholder="Example: EMP001 or JD4821" autocomplete="off" />
-          <small>Enter your Employee Code to open your personal task workspace.</small>
+          <div class="pill-input">
+            <input id="employeeCodeInput" type="text" placeholder="Employee Code (e.g. JD4821)" autocomplete="off" />
+            <span class="input-icon">👤</span>
+          </div>
         </div>
 
         <div id="adminFields" class="hidden">
-          <label for="adminPasswordInput">Admin Password</label>
-          <input id="adminPasswordInput" type="password" placeholder="Enter admin password" />
-          <small>Default password: admin123</small>
+          <div class="pill-input">
+            <input id="adminPasswordInput" type="password" placeholder="Admin Password" />
+            <span class="input-icon">🔒</span>
+          </div>
         </div>
 
-        <button id="loginSubmitBtn" class="btn-primary full-width" type="submit">Sign In as Employee →</button>
+        <button id="loginSubmitBtn" class="glow-login-btn" type="submit">
+          <span>LOGIN</span>
+          <i class="btn-cutout"></i>
+        </button>
       </form>
 
       <div id="loginMessage" class="login-message"></div>
-    </div>
 
-    <div class="login-footer">
-      <span id="loginFooterText">No employees found yet. Sign in as Admin to add your first employee.</span>
-      <button id="seedDemoBtn" class="link-btn" type="button">Load sample employees &amp; tasks to preview</button>
+      <div class="login-footer dark-footer">
+        <span id="loginFooterText">No employees found yet. Sign in as Admin to add your first employee.</span>
+        <button id="seedDemoBtn" class="link-btn dark-link" type="button">Load sample employees &amp; tasks</button>
+      </div>
     </div>
   </div>
 

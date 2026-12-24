@@ -86,13 +86,13 @@
 
   // Login UI
   let loginRole = "employee";
-  function setLoginRole(role) {
+    function setLoginRole(role) {
     loginRole = role;
     $("tabEmployee").classList.toggle("active", role === "employee");
     $("tabAdmin").classList.toggle("active", role === "admin");
     $("employeeFields").classList.toggle("hidden", role !== "employee");
     $("adminFields").classList.toggle("hidden", role !== "admin");
-    $("loginSubmitBtn").textContent = role === "employee" ? "Sign In as Employee →" : "Sign In as Admin →";
+    $("loginSubmitBtn").innerHTML = '<span>LOGIN</span><i class="btn-cutout"></i>';
     $("loginMessage").textContent = "";
   }
 
