@@ -3,537 +3,373 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TaskTracker — Role-Based Task & Employee Manager</title>
+  <title>TaskTracker — Dashboard</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <!-- ===================================================================
-       1. ROLE LOGIN SCREEN (Shown on launch and after Sign Out)
-       =================================================================== -->
-  <main id="login-screen" class="login-screen">
-    <div class="login-center">
-      <h1 class="brand-title">✓ TaskTracker</h1>
-      <p class="brand-subtitle">Choose your role to continue to your workspace</p>
+  <div id="loginView" class="login-page">
+    <div class="brand-top">
+      <div class="brand-mark">✓</div>
+      <h1>TaskTracker</h1>
+      <p>Choose your role to continue to your workspace</p>
+    </div>
 
-      <section class="login-card" aria-label="Role Login">
-        <div id="login-accent-bar" class="card-accent accent-primary"></div>
+    <div class="login-card">
+      <div class="role-tabs">
+        <button id="tabEmployee" class="role-tab active" type="button">Employee</button>
+        <button id="tabAdmin" class="role-tab" type="button">Admin</button>
+      </div>
 
-        <div class="login-card-body">
-          <div class="field-kicker">SELECT ROLE</div>
-          <div class="role-toggle" role="radiogroup" aria-label="Select Role">
-            <button type="button" id="role-btn-employee" class="role-btn active" data-role="employee" aria-checked="true">
-              👤 Employee
-            </button>
-            <button type="button" id="role-btn-admin" class="role-btn" data-role="admin" aria-checked="false">
-              🔐 Admin
-            </button>
+      <form id="loginForm">
+        <div id="employeeFields">
+          <label for="employeeCodeInput">Employee Code</label>
+          <input id="employeeCodeInput" type="text" placeholder="Example: EMP001 or JD4821" autocomplete="off" />
+          <small>Enter your Employee Code to open your personal task workspace.</small>
+        </div>
+
+        <div id="adminFields" class="hidden">
+          <label for="adminPasswordInput">Admin Password</label>
+          <input id="adminPasswordInput" type="password" placeholder="Enter admin password" />
+          <small>Default password: admin123</small>
+        </div>
+
+        <button id="loginSubmitBtn" class="btn-primary full-width" type="submit">Sign In as Employee →</button>
+      </form>
+
+      <div id="loginMessage" class="login-message"></div>
+    </div>
+
+    <div class="login-footer">
+      <span id="loginFooterText">No employees found yet. Sign in as Admin to add your first employee.</span>
+      <button id="seedDemoBtn" class="link-btn" type="button">Load sample employees &amp; tasks to preview</button>
+    </div>
+  </div>
+
+  <!-- Main App Shell (Karva Style) -->
+  <div id="appShell" class="app-shell hidden">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-icon">✓</div>
+        <div>
+          <div class="brand-name">TaskTracker</div>
+          <div class="brand-sub">Workspace</div>
+        </div>
+      </div>
+
+      <nav class="nav-menu">
+        <div class="nav-label">MAIN MENU</div>
+        <button class="nav-item active" data-view="dashboard" type="button">Dashboard</button>
+        <button class="nav-item admin-only" data-view="employees" type="button">Team / Employees</button>
+        <button class="nav-item admin-only" data-view="employeeInfo" type="button">Employee Info</button>
+        <button class="nav-item" data-view="tasks" type="button">Tasks</button>
+      </nav>
+
+      <div class="sidebar-bottom">
+        <div class="nav-label">TOOLS</div>
+        <button id="exportBtn" class="nav-item" type="button">Export JSON Backup</button>
+        <button id="importBtn" class="nav-item" type="button">Import JSON Backup</button>
+        <input id="importFileInput" type="file" accept=".json" class="hidden" />
+
+        <div class="user-card">
+          <div class="avatar" id="sidebarAvatar">A</div>
+          <div class="user-meta">
+            <div class="user-name" id="sidebarUserName">Admin</div>
+            <div class="user-role" id="sidebarUserRole">Administrator</div>
+          </div>
+          <button id="logoutBtn" class="logout-btn" title="Sign out" type="button">⎋</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <header class="topbar">
+        <div class="topbar-left">
+          <h2 id="pageTitle">Dashboard</h2>
+        </div>
+        <div class="topbar-right">
+          <button id="topAddEmployeeBtn" class="btn-outline admin-only" type="button">+ Add Employee</button>
+          <button id="topAddTaskBtn" class="btn-primary" type="button">+ New Task</button>
+        </div>
+      </header>
+
+      <!-- Dashboard View -->
+      <section id="view-dashboard" class="view-section">
+        <div class="greeting-row">
+          <div>
+            <h1 id="greetingText">Good Morning, Admin! 👋</h1>
+            <p class="muted" id="greetingSub">Here's what's happening across your team today.</p>
+          </div>
+          <div class="role-pill" id="dashboardRoleBadge">ADMIN</div>
+        </div>
+
+        <!-- KPI Cards -->
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-head"><span class="kpi-icon blue">👥</span> Total Employees</div>
+            <div class="kpi-value" id="kpiEmployees">0</div>
+            <div class="seg-bar"><span class="seg-fill blue" style="width:70%"></span></div>
+            <div class="kpi-foot muted">Registered team members</div>
           </div>
 
-          <p id="login-role-desc" class="role-desc">
-            Enter your Employee Code to open your personal task dashboard.
-          </p>
+          <div class="kpi-card">
+            <div class="kpi-head"><span class="kpi-icon orange">⏳</span> Pending Tasks</div>
+            <div class="kpi-value" id="kpiPending">0</div>
+            <div class="seg-bar"><span class="seg-fill orange" style="width:55%"></span></div>
+            <div class="kpi-foot muted">Waiting to be completed</div>
+          </div>
 
-          <form id="login-form" novalidate>
-            <!-- Employee Code input (visible when Employee role is selected) -->
-            <div id="login-emp-group" class="form-group">
-              <label for="login-emp-code">Employee Code</label>
-              <input id="login-emp-code" type="text" placeholder="e.g. JD4821" autocomplete="username" />
-              <span class="field-hint">Example: JD4821</span>
+          <div class="kpi-card">
+            <div class="kpi-head"><span class="kpi-icon green">✅</span> Completed Tasks</div>
+            <div class="kpi-value" id="kpiCompleted">0</div>
+            <div class="seg-bar"><span class="seg-fill green" style="width:80%"></span></div>
+            <div class="kpi-foot muted">Finished successfully</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-head"><span class="kpi-icon purple">📋</span> Total Tasks</div>
+            <div class="kpi-value" id="kpiTotalTasks">0</div>
+            <div class="seg-bar"><span class="seg-fill purple" style="width:65%"></span></div>
+            <div class="kpi-foot muted">Across workspace</div>
+          </div>
+        </div>
+
+        <div class="dashboard-grid">
+          <!-- Left Column: 7-Day Chart -->
+          <div class="panel chart-panel">
+            <div class="panel-head">
+              <h3>Task Activity Overview</h3>
+              <span class="badge-soft">Last 7 Days</span>
+            </div>
+            <div class="chart-summary">
+              <div class="big-percent" id="completionRate">0%</div>
+              <div class="muted">Completion rate</div>
+            </div>
+            <div id="barChart" class="bar-chart"></div>
+            <div class="chart-legend">
+              <span><i class="dot blue"></i> Created</span>
+              <span><i class="dot green"></i> Completed</span>
+              <span><i class="dot orange"></i> Pending</span>
+            </div>
+          </div>
+
+          <!-- Right Column: Today's Tasks + Heatmap + Recent Activity -->
+          <div class="right-stack">
+            <div class="panel">
+              <div class="panel-head">
+                <h3>Today's Tasks</h3>
+              </div>
+              <div class="today-stats">
+                <div class="stat-box green">
+                  <div class="stat-num" id="todayCompleted">0</div>
+                  <div class="stat-label">Completed</div>
+                </div>
+                <div class="stat-box blue">
+                  <div class="stat-num" id="todayInProgress">0</div>
+                  <div class="stat-label">In Progress</div>
+                </div>
+                <div class="stat-box red">
+                  <div class="stat-num" id="todayOverdue">0</div>
+                  <div class="stat-label">Overdue</div>
+                </div>
+              </div>
             </div>
 
-            <!-- Admin Password input (visible when Admin role is selected) -->
-            <div id="login-admin-group" class="form-group hidden">
-              <label for="login-admin-pw">Password</label>
-              <input id="login-admin-pw" type="password" placeholder="Enter admin password" autocomplete="current-password" />
-              <span class="field-hint">Default password: <code>admin123</code></span>
+            <div class="panel">
+              <div class="panel-head">
+                <h3>Daily Task Overview</h3>
+                <span class="badge-soft">4 Weeks</span>
+              </div>
+              <div id="heatmapGrid" class="heatmap-grid"></div>
+              <div class="heatmap-legend">
+                <span><i class="dot green"></i> Completed</span>
+                <span><i class="dot blue"></i> In Progress</span>
+                <span><i class="dot red"></i> Overdue</span>
+                <span><i class="dot purple"></i> Not Started</span>
+              </div>
             </div>
 
-            <p id="login-error" class="login-error hidden" role="alert"></p>
+            <div class="panel">
+              <div class="panel-head">
+                <h3>Recent Team Activity</h3>
+              </div>
+              <div id="recentActivity" class="activity-list"></div>
+            </div>
+          </div>
+        </div>
+      </section>
 
-            <button type="submit" id="login-submit-btn" class="btn btn-primary btn-block">
-              Sign In as Employee
-            </button>
+      <!-- Employees View (Admin) -->
+      <section id="view-employees" class="view-section hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <h3>All Employees</h3>
+            <button id="addEmployeeInlineBtn" class="btn-primary" type="button">+ Add Employee</button>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Code</th>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Phone</th>
+                  <th>Hire Date</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="employeesTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Employee Info View (Independent Work Details) -->
+      <section id="view-employeeInfo" class="view-section hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <h3>Employee Info — Role &amp; Shift</h3>
+          </div>
+          <p class="muted">Select an employee and update their work details independently from the Add Employee form.</p>
+          <form id="employeeInfoForm" class="form-grid">
+            <div class="form-row">
+              <label for="infoEmployeeSelect">Select Employee</label>
+              <select id="infoEmployeeSelect"></select>
+            </div>
+            <div class="form-row">
+              <label for="infoCode">Employee Code *</label>
+              <input id="infoCode" type="text" required />
+            </div>
+            <div class="form-row">
+              <label for="infoDepartment">Department</label>
+              <input id="infoDepartment" type="text" placeholder="Unassigned" />
+            </div>
+            <div class="form-row">
+              <label for="infoRole">Role / Job title</label>
+              <input id="infoRole" type="text" placeholder="Unassigned" />
+            </div>
+            <div class="form-row">
+              <label for="infoShiftDays">Shift Days (On days)</label>
+              <input id="infoShiftDays" type="text" placeholder="Mon-Fri" />
+            </div>
+            <div class="form-row">
+              <label for="infoOffDays">Off Days</label>
+              <input id="infoOffDays" type="text" placeholder="Sat-Sun" />
+            </div>
+            <div class="form-actions">
+              <button class="btn-primary" type="submit">Save Employee Info</button>
+            </div>
           </form>
         </div>
       </section>
 
-      <div class="login-footer">
-        <p id="login-note" class="login-note"></p>
-        <div id="demo-seed-wrap" class="demo-seed-wrap hidden">
-          <button type="button" id="btn-seed-demo" class="btn-link">
-            Load sample employees &amp; tasks to preview
-          </button>
-        </div>
-      </div>
-    </div>
-  </main>
-
-  <!-- ===================================================================
-       2. AUTHENTICATED APP SHELL (Sidebar + Main Pages + Status Bar)
-       =================================================================== -->
-  <div id="app-shell" class="app-shell hidden">
-    <!-- Mobile Top Bar -->
-    <header class="mobile-topbar">
-      <button type="button" id="mobile-menu-btn" class="btn btn-secondary btn-sm">☰ Menu</button>
-      <span class="mobile-brand">✓ TaskTracker</span>
-      <button type="button" id="mobile-logout-btn" class="btn btn-secondary btn-sm">Log Out</button>
-    </header>
-
-    <!-- Left Navigation Sidebar -->
-    <aside id="sidebar" class="sidebar">
-      <div class="sidebar-brand">
-        <div class="sidebar-logo">✓ TaskTracker</div>
-        <div id="sidebar-role-badge" class="sidebar-role"></div>
-        <div id="sidebar-user-label" class="sidebar-user"></div>
-      </div>
-
-      <hr class="sidebar-divider" />
-
-      <nav id="sidebar-nav" class="sidebar-nav" aria-label="Primary Navigation"></nav>
-
-      <div class="sidebar-footer">
-        <div id="storage-mode-pill" class="storage-pill"></div>
-        <button type="button" id="btn-logout" class="btn-sidebar-logout">
-          ⇄ Switch Role / Log Out
-        </button>
-      </div>
-    </aside>
-
-    <!-- Main Content Area -->
-    <div class="main-area">
-      <div class="content-scroll">
-
-        <!-- ===============================================================
-             PAGE A: EMPLOYEE DASHBOARD (Personal Tasks Only)
-             =============================================================== -->
-        <section id="page-employee-dashboard" class="page hidden">
-          <div class="page-header">
-            <div>
-              <h2 id="emp-dash-heading" class="page-title">My Tasks</h2>
-              <p id="emp-dash-subtitle" class="page-subtitle"></p>
-            </div>
-            <div class="toolbar">
-              <button type="button" id="emp-btn-add-task" class="btn btn-primary">+ Add Task</button>
-            </div>
-          </div>
-
-          <div class="kpi-grid kpi-grid-3">
-            <div class="kpi-card">
-              <div class="card-accent accent-primary"></div>
-              <div class="kpi-inner">
-                <div class="kpi-label">MY TOTAL TASKS</div>
-                <div id="emp-kpi-total" class="kpi-value">0</div>
-              </div>
-            </div>
-            <div class="kpi-card">
-              <div class="card-accent accent-warning"></div>
-              <div class="kpi-inner">
-                <div class="kpi-label">PENDING TASKS</div>
-                <div id="emp-kpi-pending" class="kpi-value">0</div>
-              </div>
-            </div>
-            <div class="kpi-card">
-              <div class="card-accent accent-success"></div>
-              <div class="kpi-inner">
-                <div class="kpi-label">COMPLETED TASKS</div>
-                <div id="emp-kpi-completed" class="kpi-value">0</div>
-              </div>
-            </div>
-          </div>
-
-          <div class="card filter-card">
-            <div class="filter-row">
-              <label for="emp-dash-search" class="filter-label">Search</label>
-              <input id="emp-dash-search" type="text" class="filter-input" placeholder="Search your tasks by ID, title, or category..." />
-              <div class="pill-group" role="group" aria-label="Task Status Filter">
-                <button type="button" class="pill-btn active" data-emp-filter="All">All</button>
-                <button type="button" class="pill-btn" data-emp-filter="Pending">Pending</button>
-                <button type="button" class="pill-btn" data-emp-filter="Completed">Completed</button>
-              </div>
-            </div>
-          </div>
-
-          <div class="split-layout">
-            <div class="card table-card">
-              <div class="table-wrap">
-                <table class="data-table">
-                  <thead>
-                    <tr>
-                      <th>ID</th>
-                      <th>Title</th>
-                      <th>Priority</th>
-                      <th>Category</th>
-                      <th>Status</th>
-                      <th>Due Date</th>
-                    </tr>
-                  </thead>
-                  <tbody id="emp-dash-tbody"></tbody>
-                </table>
-              </div>
-              <div id="emp-dash-empty" class="empty-state hidden"></div>
-            </div>
-
-            <aside class="card detail-card">
-              <h3 class="card-title">Task Details</h3>
-              <hr class="divider" />
-              <div id="emp-dash-details" class="detail-list">
-                <p class="muted-text">Select a task from the table to inspect or update it.</p>
-              </div>
-            </aside>
-          </div>
-        </section>
-
-        <!-- ===============================================================
-             PAGE B: ADMIN DASHBOARD
-             =============================================================== -->
-        <section id="page-manager-dashboard" class="page hidden">
-          <div class="page-header">
-            <div>
-              <h2 class="page-title">Admin Dashboard</h2>
-              <p class="page-subtitle">Overview of all employees, task progress, assignments, and work details.</p>
-            </div>
-            <div class="toolbar">
-              <button type="button" id="mgr-btn-add-task" class="btn btn-primary">+ Add Task</button>
-              <button type="button" id="mgr-btn-add-emp" class="btn btn-secondary">+ Add Employee</button>
-              <button type="button" id="mgr-btn-emp-info" class="btn btn-dark">▤ Employee Info</button>
-              <button type="button" id="mgr-btn-backup" class="btn btn-secondary">⇅ Export / Import</button>
-            </div>
-          </div>
-
-          <div class="kpi-grid kpi-grid-4">
-            <div class="kpi-card">
-              <div class="card-accent accent-purple"></div>
-              <div class="kpi-inner">
-                <div class="kpi-label">TOTAL EMPLOYEES</div>
-                <div id="mgr-kpi-employees" class="kpi-value">0</div>
-              </div>
-            </div>
-            <div class="kpi-card">
-              <div class="card-accent accent-primary"></div>
-              <div class="kpi-inner">
-                <div class="kpi-label">TOTAL TASKS</div>
-                <div id="mgr-kpi-total" class="kpi-value">0</div>
-              </div>
-            </div>
-            <div class="kpi-card">
-              <div class="card-accent accent-warning"></div>
-              <div class="kpi-inner">
-                <div class="kpi-label">PENDING TASKS</div>
-                <div id="mgr-kpi-pending" class="kpi-value">0</div>
-              </div>
-            </div>
-            <div class="kpi-card">
-              <div class="card-accent accent-success"></div>
-              <div class="kpi-inner">
-                <div class="kpi-label">COMPLETED TASKS</div>
-                <div id="mgr-kpi-completed" class="kpi-value">0</div>
-              </div>
-            </div>
-          </div>
-
-          <div class="card progress-card">
-            <div class="progress-top">
-              <span class="card-title">Overall Task Completion</span>
-              <span id="mgr-progress-text" class="progress-label">0% complete (0 of 0 tasks)</span>
-            </div>
-            <div class="progress-track">
-              <div id="mgr-progress-fill" class="progress-fill" style="width: 0%"></div>
-            </div>
-          </div>
-
-          <div class="split-layout split-even-ish">
-            <!-- Left: All Tasks -->
-            <div class="card table-card">
-              <div class="card-header-bar">
-                <h3 class="card-title">All Tasks</h3>
-                <div class="filter-inline">
-                  <select id="mgr-filter-emp" aria-label="Filter by employee"></select>
-                  <select id="mgr-filter-status" aria-label="Filter by status">
-                    <option value="All">All Statuses</option>
-                    <option value="Pending">Pending</option>
-                    <option value="Completed">Completed</option>
-                  </select>
-                </div>
-              </div>
-              <div class="table-wrap">
-                <table class="data-table">
-                  <thead>
-                    <tr>
-                      <th>ID</th>
-                      <th>Title</th>
-                      <th>Status</th>
-                      <th>Priority</th>
-                      <th>Assigned To</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody id="mgr-tasks-tbody"></tbody>
-                </table>
-              </div>
-              <div id="mgr-tasks-empty" class="empty-state hidden"></div>
-            </div>
-
-            <!-- Right: All Employees -->
-            <div class="card table-card">
-              <div class="card-header-bar">
-                <h3 class="card-title">All Employees</h3>
-                <button type="button" id="mgr-btn-open-info-tab" class="btn btn-secondary btn-sm">Work Info →</button>
-              </div>
-              <div class="table-wrap">
-                <table class="data-table">
-                  <thead>
-                    <tr>
-                      <th>Code</th>
-                      <th>Name</th>
-                      <th>Department</th>
-                      <th>Tasks</th>
-                    </tr>
-                  </thead>
-                  <tbody id="mgr-emps-tbody"></tbody>
-                </table>
-              </div>
-              <div id="mgr-emps-empty" class="empty-state hidden"></div>
-            </div>
-          </div>
-        </section>
-
-        <!-- ===============================================================
-             PAGE C: ALL TASKS (Admin Full View)
-             =============================================================== -->
-        <section id="page-tasks" class="page hidden">
-          <div class="page-header">
-            <div>
-              <h2 class="page-title">All Tasks</h2>
-              <p id="tasks-count-label" class="page-subtitle">0 tasks</p>
-            </div>
-            <div class="toolbar">
-              <button type="button" id="tasks-btn-add" class="btn btn-primary">+ Add Task</button>
-            </div>
-          </div>
-
-          <div class="card filter-card">
-            <div class="filter-row">
-              <label for="tasks-search" class="filter-label">Search</label>
-              <input id="tasks-search" type="text" class="filter-input" placeholder="Search by ID, title, category, or assignee..." />
-              <select id="tasks-filter-status" aria-label="Filter by status">
-                <option value="All">All Statuses</option>
+      <!-- Tasks View -->
+      <section id="view-tasks" class="view-section hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <h3 id="tasksViewTitle">Tasks</h3>
+            <div class="filter-group">
+              <select id="taskStatusFilter">
+                <option value="All">All</option>
                 <option value="Pending">Pending</option>
                 <option value="Completed">Completed</option>
-                <option value="To do">To do</option>
-                <option value="In progress">In progress</option>
-                <option value="Complete">Complete</option>
               </select>
-              <select id="tasks-filter-priority" aria-label="Filter by priority">
-                <option value="All">All Priorities</option>
-                <option value="High">High</option>
-                <option value="Medium">Medium</option>
-                <option value="Low">Low</option>
-              </select>
-              <select id="tasks-filter-emp" aria-label="Filter by employee"></select>
-              <button type="button" id="tasks-btn-clear" class="btn btn-secondary">Clear</button>
+              <button id="addTaskInlineBtn" class="btn-primary" type="button">+ New Task</button>
             </div>
           </div>
-
-          <div class="split-layout">
-            <div class="card table-card">
-              <div class="table-wrap">
-                <table class="data-table">
-                  <thead>
-                    <tr>
-                      <th class="sortable" data-task-sort="id">ID</th>
-                      <th class="sortable" data-task-sort="title">Title</th>
-                      <th class="sortable" data-task-sort="priority">Priority</th>
-                      <th class="sortable" data-task-sort="category">Category</th>
-                      <th class="sortable" data-task-sort="status">Status</th>
-                      <th class="sortable" data-task-sort="due">Due Date</th>
-                      <th class="sortable" data-task-sort="assignee">Assignee</th>
-                    </tr>
-                  </thead>
-                  <tbody id="tasks-tbody"></tbody>
-                </table>
-              </div>
-              <div id="tasks-empty" class="empty-state hidden"></div>
-            </div>
-
-            <aside class="card detail-card">
-              <h3 class="card-title">Task Details</h3>
-              <hr class="divider" />
-              <div id="tasks-details" class="detail-list">
-                <p class="muted-text">Select a task from the table to view details, reassign, or change status.</p>
-              </div>
-            </aside>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Task</th>
+                  <th class="admin-only">Employee</th>
+                  <th>Due Date</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="tasksTableBody"></tbody>
+            </table>
           </div>
-        </section>
+        </div>
+      </section>
+    </main>
+  </div>
 
-        <!-- ===============================================================
-             PAGE D: EMPLOYEES (Admin Directory)
-             =============================================================== -->
-        <section id="page-employees" class="page hidden">
-          <div class="page-header">
-            <div>
-              <h2 class="page-title">Employees</h2>
-              <p id="emps-count-label" class="page-subtitle">0 employees</p>
-            </div>
-            <div class="toolbar">
-              <button type="button" id="emps-btn-add" class="btn btn-primary">+ Add Employee</button>
-            </div>
-          </div>
-
-          <div class="card filter-card">
-            <div class="filter-row">
-              <label for="emps-search" class="filter-label">Search</label>
-              <input id="emps-search" type="text" class="filter-input" placeholder="Search by employee code, name, or email..." />
-              <button type="button" id="emps-btn-clear" class="btn btn-secondary">Clear</button>
-            </div>
-          </div>
-
-          <div class="split-layout">
-            <div class="card table-card">
-              <div class="table-wrap">
-                <table class="data-table">
-                  <thead>
-                    <tr>
-                      <th class="sortable" data-emp-sort="emp_id">Code</th>
-                      <th class="sortable" data-emp-sort="name">Full Name</th>
-                      <th class="sortable" data-emp-sort="department">Department</th>
-                      <th class="sortable" data-emp-sort="job_title">Job Title</th>
-                      <th class="sortable" data-emp-sort="email">Email</th>
-                      <th>On Days</th>
-                      <th>Off Days</th>
-                    </tr>
-                  </thead>
-                  <tbody id="emps-tbody"></tbody>
-                </table>
-              </div>
-              <div id="emps-empty" class="empty-state hidden"></div>
-            </div>
-
-            <aside class="card detail-card">
-              <h3 class="card-title">Employee Details</h3>
-              <hr class="divider" />
-              <div id="emps-details" class="detail-list">
-                <p class="muted-text">Select an employee from the table to view or edit their record.</p>
-              </div>
-            </aside>
-          </div>
-        </section>
-
-        <!-- ===============================================================
-             PAGE E: EMPLOYEE INFO (Admin Work Details Form)
-             =============================================================== -->
-        <section id="page-employee-info" class="page hidden">
-          <div class="page-header">
-            <div>
-              <h2 class="page-title">Employee Info</h2>
-              <p class="page-subtitle">Select an employee by code or name to update their department, role, and shift schedule.</p>
-            </div>
-            <div class="toolbar">
-              <button type="button" id="info-btn-add-emp" class="btn btn-secondary">+ Add Employee</button>
-            </div>
-          </div>
-
-          <div class="split-layout split-50-50">
-            <div class="card form-card">
-              <h3 class="card-title">Work Details Form</h3>
-              <p class="field-hint">Enter an Employee Code manually or pick someone from the list on the right.</p>
-              <hr class="divider" />
-
-              <form id="info-form" novalidate>
-                <div class="form-group">
-                  <label for="info-select-emp">Select Employee</label>
-                  <select id="info-select-emp"></select>
-                </div>
-
-                <div class="form-group">
-                  <label for="info-code">Employee Code *</label>
-                  <div class="inline-input-row">
-                    <input id="info-code" type="text" placeholder="e.g. JD4821" />
-                    <button type="button" id="info-btn-load" class="btn btn-secondary">Load</button>
-                  </div>
-                </div>
-
-                <div id="info-banner" class="info-banner banner-neutral">
-                  No employee loaded yet. Enter a code or select one from the list.
-                </div>
-
-                <div class="form-group">
-                  <label for="info-dept">Department</label>
-                  <input id="info-dept" type="text" placeholder="Unassigned" />
-                  <span class="field-hint">Defaults to Unassigned if left blank.</span>
-                </div>
-
-                <div class="form-group">
-                  <label for="info-role">Role / Job title</label>
-                  <input id="info-role" type="text" placeholder="Unassigned" />
-                  <span class="field-hint">Defaults to Unassigned if left blank.</span>
-                </div>
-
-                <div class="form-group">
-                  <label for="info-on-days">Shift Days (On days)</label>
-                  <input id="info-on-days" type="text" placeholder="Mon-Fri" />
-                  <span class="field-hint">Example: Mon-Fri (defaults to Mon-Fri).</span>
-                </div>
-
-                <div class="form-group">
-                  <label for="info-off-days">Off Days</label>
-                  <input id="info-off-days" type="text" placeholder="Sat-Sun" />
-                  <span class="field-hint">Example: Sat-Sun (defaults to Sat-Sun).</span>
-                </div>
-
-                <hr class="divider" />
-                <div class="form-actions">
-                  <button type="button" id="info-btn-clear" class="btn btn-secondary">Clear Form</button>
-                  <button type="submit" class="btn btn-primary">Save Employee Info</button>
-                </div>
-              </form>
-            </div>
-
-            <div class="card table-card">
-              <div class="card-header-bar">
-                <div>
-                  <h3 class="card-title">Choose an Employee</h3>
-                  <p class="field-hint">Click any row to load their code and current work details.</p>
-                </div>
-              </div>
-              <div class="filter-row pad-h">
-                <input id="info-search" type="text" class="filter-input" placeholder="Search by code, name, or email..." />
-                <button type="button" id="info-btn-clear-search" class="btn btn-secondary">Clear</button>
-              </div>
-              <div class="table-wrap">
-                <table class="data-table">
-                  <thead>
-                    <tr>
-                      <th>Code</th>
-                      <th>Full Name</th>
-                      <th>Department</th>
-                      <th>Role / Title</th>
-                    </tr>
-                  </thead>
-                  <tbody id="info-tbody"></tbody>
-                </table>
-              </div>
-              <div id="info-empty" class="empty-state hidden"></div>
-            </div>
-          </div>
-        </section>
-
+  <!-- Modal: Add New Employee (Personal Fields Only) -->
+  <div id="addEmployeeModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Add a New Employee</h3>
+        <button class="modal-close" data-close="addEmployeeModal" type="button">✕</button>
       </div>
-
-      <!-- Bottom Status Bar -->
-      <footer id="status-bar" class="status-bar">Ready.</footer>
+      <form id="addEmployeeForm" class="form-grid">
+        <div class="form-row">
+          <label>First name *</label>
+          <input id="empFirstName" type="text" required />
+        </div>
+        <div class="form-row">
+          <label>Third / middle name</label>
+          <input id="empMiddleName" type="text" />
+        </div>
+        <div class="form-row">
+          <label>Last name *</label>
+          <input id="empLastName" type="text" required />
+        </div>
+        <div class="form-row">
+          <label>Email *</label>
+          <input id="empEmail" type="email" required />
+        </div>
+        <div class="form-row">
+          <label>Phone</label>
+          <input id="empPhone" type="text" />
+        </div>
+        <div class="form-row">
+          <label>Hire date</label>
+          <input id="empHireDate" type="text" placeholder="YYYY-MM-DD" />
+        </div>
+        <div class="form-row">
+          <label>Address</label>
+          <input id="empAddress" type="text" />
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn-outline" data-close="addEmployeeModal">Cancel</button>
+          <button type="submit" class="btn-primary">Add Employee</button>
+        </div>
+      </form>
     </div>
   </div>
 
-  <!-- ===================================================================
-       3. MODAL DIALOGS (Task Form, Reassign, Employee Form, Export/Import)
-       =================================================================== -->
-  <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+  <!-- Modal: Add Task -->
+  <div id="addTaskModal" class="modal hidden">
     <div class="modal-card">
-      <div class="modal-header">
-        <h3 id="modal-title" class="card-title">Modal</h3>
-        <button type="button" id="modal-close-btn" class="modal-close" aria-label="Close">✕</button>
+      <div class="modal-head">
+        <h3>Add New Task</h3>
+        <button class="modal-close" data-close="addTaskModal" type="button">✕</button>
       </div>
-      <div id="modal-body" class="modal-body"></div>
+      <form id="addTaskForm" class="form-grid">
+        <div class="form-row admin-only">
+          <label>Assign to Employee *</label>
+          <select id="taskEmployeeSelect" required></select>
+        </div>
+        <div class="form-row">
+          <label>Task Title *</label>
+          <input id="taskTitleInput" type="text" required />
+        </div>
+        <div class="form-row">
+          <label>Description</label>
+          <input id="taskDescInput" type="text" />
+        </div>
+        <div class="form-row">
+          <label>Due Date</label>
+          <input id="taskDueDateInput" type="date" />
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn-outline" data-close="addTaskModal">Cancel</button>
+          <button type="submit" class="btn-primary">Save Task</button>
+        </div>
+      </form>
     </div>
   </div>
 
