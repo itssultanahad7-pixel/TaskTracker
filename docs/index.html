@@ -8,6 +8,12 @@
 </head>
 <body>
   <div id="loginView" class="ovra-stage">
+    <!-- Ambient Opal Light Glow & Floating Bokeh Layer -->
+    <div id="ovraAmbient" class="ovra-ambient intro-hide" aria-hidden="true">
+      <div class="ovra-glow"></div>
+      <div class="ovra-bokeh-layer"></div>
+    </div>
+
     <!-- Editorial Top Chrome -->
     <a id="ovraLogo" class="ovra-logo intro-hide" href="#" aria-label="TaskTracker">
       <svg viewBox="0 0 24 22" fill="none" aria-hidden="true">
@@ -41,48 +47,71 @@
       </a>
     </div>
 
-    <!-- Giant Strip-Masked Word -->
-    <div id="ovraWord" class="ovra-word intro-hide" aria-hidden="true"></div>
-
-    <!-- 4 Pendant Lamps (Hero) -->
-    <div id="ovraLamps" class="ovra-lamps" aria-hidden="true">
-      <div class="ovra-lamp intro-hide" data-lamp="L1"></div>
-      <div class="ovra-lamp intro-hide" data-lamp="L2"></div>
-      <div class="ovra-lamp intro-hide" data-lamp="L4"></div>
-      <div class="ovra-lamp intro-hide" data-lamp="L3"></div>
+    <!-- Giant Strip-Masked Word (Parallax Layer depth 0.4) -->
+    <div id="ovraWordParallax" class="ovra-parallax-layer" aria-hidden="true">
+      <div id="ovraWord" class="ovra-word intro-hide"></div>
     </div>
 
-    <!-- Editorial Login Panel -->
-    <section id="ovraLoginPanel" class="ovra-login-panel intro-hide" aria-label="Sign in">
-      <div class="ovra-role-tabs" role="tablist" aria-label="Select Role">
-        <button id="tabEmployee" class="ovra-role-tab active" type="button" role="tab" aria-selected="true">Employee</button>
-        <button id="tabAdmin" class="ovra-role-tab" type="button" role="tab" aria-selected="false">Admin</button>
-      </div>
+    <!-- 4 Pendant Lamps (Parallax Layer depth 1.0; nested wrappers isolate drop & sway) -->
+    <div id="ovraLamps" class="ovra-lamps" aria-hidden="true">
+      <div class="ovra-lamp-drop intro-hide" data-lamp="L1"><div class="ovra-lamp lamp-sway-1"></div></div>
+      <div class="ovra-lamp-drop intro-hide" data-lamp="L2"><div class="ovra-lamp lamp-sway-2"></div></div>
+      <div class="ovra-lamp-drop intro-hide" data-lamp="L4"><div class="ovra-lamp lamp-sway-3"></div></div>
+      <div class="ovra-lamp-drop intro-hide" data-lamp="L3"><div class="ovra-lamp lamp-sway-4"></div></div>
+    </div>
 
-      <form id="loginForm" class="ovra-login-form">
-        <div id="employeeFields">
-          <input id="employeeCodeInput" type="text" placeholder="Employee Code (e.g. JD4821)" autocomplete="off" />
+    <!-- Editorial Login Panel (Parallax Layer depth 0.15) -->
+    <div id="ovraLoginParallax" class="ovra-parallax-layer">
+      <section id="ovraLoginPanel" class="ovra-login-panel intro-hide" aria-label="Sign in">
+        <h1 class="ovra-login-heading">Login</h1>
+
+        <div class="ovra-role-tabs" role="tablist" aria-label="Select Role">
+          <button id="tabEmployee" class="ovra-role-tab active" type="button" role="tab" aria-selected="true">Employee</button>
+          <button id="tabAdmin" class="ovra-role-tab" type="button" role="tab" aria-selected="false">Admin</button>
+          <span id="ovraTabIndicator" class="ovra-tab-indicator" aria-hidden="true"></span>
         </div>
 
-        <div id="adminFields" class="hidden">
-          <input id="adminPasswordInput" type="password" placeholder="Admin Password" />
+        <form id="loginForm" class="ovra-login-form">
+          <div id="employeeFields">
+            <div class="ovra-input-wrap">
+              <input id="employeeCodeInput" type="text" placeholder="Employee Code (e.g. JD4821)" autocomplete="off" />
+              <span class="ovra-input-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="8" r="4"></circle>
+                  <path d="M4 20a8 8 0 0 1 16 0"></path>
+                </svg>
+              </span>
+            </div>
+          </div>
+
+          <div id="adminFields" class="hidden">
+            <div class="ovra-input-wrap">
+              <input id="adminPasswordInput" type="password" placeholder="Admin Password" />
+              <span class="ovra-input-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="4" y="11" width="16" height="10" rx="2"></rect>
+                  <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+                </svg>
+              </span>
+            </div>
+          </div>
+
+          <button id="loginSubmitBtn" class="ovra-submit-btn" type="submit">
+            <span class="btn-label">Login as Employee</span>
+            <svg class="btn-arrow" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2 8h11M9 4l4 4-4 4"></path>
+            </svg>
+          </button>
+        </form>
+
+        <div id="loginMessage" class="ovra-login-message" role="alert"></div>
+
+        <div class="ovra-login-footer">
+          <span id="loginFooterText">No employees found yet. Sign in as Admin to add your first employee.</span>
+          <button id="seedDemoBtn" class="ovra-seed-btn" type="button">Load sample employees &amp; tasks</button>
         </div>
-
-        <button id="loginSubmitBtn" class="ovra-submit-btn" type="submit">
-          <span class="btn-label">Login as Employee</span>
-          <svg class="btn-arrow" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M2 8h11M9 4l4 4-4 4"></path>
-          </svg>
-        </button>
-      </form>
-
-      <div id="loginMessage" class="ovra-login-message" role="alert"></div>
-
-      <div class="ovra-login-footer">
-        <span id="loginFooterText">No employees found yet. Sign in as Admin to add your first employee.</span>
-        <button id="seedDemoBtn" class="ovra-seed-btn" type="button">Load sample employees &amp; tasks</button>
-      </div>
-    </section>
+      </section>
+    </div>
   </div>
 
   <!-- Main App Shell (Karva Style) -->

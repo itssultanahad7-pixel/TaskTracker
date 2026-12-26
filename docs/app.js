@@ -99,6 +99,7 @@
       `<span class="btn-label">${btnText}</span>` +
       `<svg class="btn-arrow" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4"></path></svg>`;
     $("loginMessage").textContent = "";
+    if (window.TaskTrackerLoginIntro) window.TaskTrackerLoginIntro.syncTabIndicator();
   }
 
   function renderLoginFooter() {
@@ -137,6 +138,7 @@
 
   function enterApp() {
     $("loginView").classList.add("hidden");
+    if (window.TaskTrackerLoginIntro) window.TaskTrackerLoginIntro.onHide();
     $("appShell").classList.remove("hidden");
     const isAdmin = state.currentUser.role === "admin";
     document.querySelectorAll(".admin-only").forEach(el => el.classList.toggle("hidden", !isAdmin));
@@ -150,7 +152,7 @@
     state.currentUser = null;
     $("appShell").classList.add("hidden");
     $("loginView").classList.remove("hidden");
-    if (window.TaskTrackerLoginIntro) window.TaskTrackerLoginIntro.relayout();
+    if (window.TaskTrackerLoginIntro) window.TaskTrackerLoginIntro.onShow();
     $("employeeCodeInput").value = "";
     $("adminPasswordInput").value = "";
     renderLoginFooter();

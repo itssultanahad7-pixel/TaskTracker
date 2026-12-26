@@ -23,7 +23,7 @@ body {
 }
 .hidden { display: none !important; }
 
-/* ================= LOGIN PAGE (OVRA EDITORIAL PENDANT-LAMP INTRO) ================= */
+/* ================= LOGIN PAGE (OVRA CINEMATIC EDITORIAL SCENE) ================= */
 #loginView {
   position: fixed;
   inset: 0;
@@ -38,6 +38,108 @@ body {
 
 #loginView .intro-hide {
   opacity: 0;
+}
+
+/* Parallax layer wrappers */
+#loginView .ovra-parallax-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+#loginView #ovraWordParallax {
+  z-index: 2;
+}
+
+html.port #loginView #ovraWordParallax {
+  z-index: 4;
+}
+
+#loginView #ovraLoginParallax {
+  z-index: 6;
+}
+
+/* Ambient opal light glow & floating bokeh particles */
+#loginView .ovra-ambient {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  will-change: transform;
+}
+
+#loginView .ovra-glow {
+  position: absolute;
+  right: -4%;
+  top: 6%;
+  width: 58vw;
+  height: 78vh;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at 54% 48%,
+    rgba(244, 200, 152, 0.52) 0%,
+    rgba(232, 174, 128, 0.28) 32%,
+    rgba(246, 241, 236, 0.08) 62%,
+    rgba(246, 241, 236, 0) 78%
+  );
+  filter: blur(18px);
+  transform-origin: center center;
+  animation: ovraGlowPulse 6.8s ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+
+html.port #loginView .ovra-glow {
+  right: -12%;
+  top: 14%;
+  width: 96vw;
+  height: 44vh;
+}
+
+@keyframes ovraGlowPulse {
+  0% {
+    opacity: 0.62;
+    transform: scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+#loginView .ovra-bokeh-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+#loginView .ovra-bokeh {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(235, 184, 134, 0.42) 0%,
+    rgba(218, 156, 114, 0.16) 52%,
+    rgba(246, 241, 236, 0) 74%
+  );
+  opacity: var(--alpha, 0.35);
+  animation: ovraBokehDrift var(--dur, 12s) ease-in-out var(--delay, 0s) infinite alternate;
+  will-change: transform, opacity;
+}
+
+@keyframes ovraBokehDrift {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.94);
+    opacity: calc(var(--alpha, 0.35) * 0.7);
+  }
+  50% {
+    opacity: var(--alpha, 0.35);
+  }
+  100% {
+    transform: translate3d(var(--dx, 18px), var(--dy, -26px), 0) scale(1.08);
+    opacity: calc(var(--alpha, 0.35) * 0.85);
+  }
 }
 
 /* Shared editorial chrome */
@@ -103,7 +205,6 @@ html.port #loginView .ovra-social {
 /* Giant strip-masked word */
 #loginView .ovra-word {
   position: absolute;
-  z-index: 2;
   font-family: "Inter Tight", "Inter", system-ui, sans-serif;
   font-weight: 800;
   letter-spacing: -0.045em;
@@ -135,18 +236,33 @@ html.port #loginView .ovra-social {
   will-change: transform;
 }
 
-/* Pendant lamps + cord extensions */
-#loginView .ovra-lamps {
+/* Pendant lamps + cords + gentle pendulum sway */
+#loginView #ovraLamps {
   position: absolute;
   inset: 0;
   pointer-events: none;
   z-index: 3;
+  will-change: transform;
+}
+
+html.port #loginView #ovraLamps {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0px, transparent 54px, #000 112px, #000 100%);
+  mask-image: linear-gradient(to bottom, transparent 0px, transparent 54px, #000 112px, #000 100%);
+}
+
+#loginView .ovra-lamp-drop {
+  position: absolute;
+  pointer-events: none;
+  will-change: transform;
 }
 
 #loginView .ovra-lamp {
-  position: absolute;
+  position: relative;
+  width: 100%;
+  height: 100%;
   background-repeat: no-repeat;
   pointer-events: none;
+  transform-origin: top center;
   will-change: transform;
 }
 
@@ -162,39 +278,90 @@ html.port #loginView .ovra-social {
   pointer-events: none;
 }
 
+html.port #loginView .ovra-lamp::before {
+  opacity: 0.35;
+}
+
+@keyframes ovraLampSway {
+  0% {
+    transform: rotate(-1.4deg);
+  }
+  50% {
+    transform: rotate(1.4deg);
+  }
+  100% {
+    transform: rotate(-1.4deg);
+  }
+}
+
+#loginView .lamp-sway-1.sway-active {
+  animation: ovraLampSway 5.6s ease-in-out -0.8s infinite;
+}
+
+#loginView .lamp-sway-2.sway-active {
+  animation: ovraLampSway 6.5s ease-in-out -2.1s infinite;
+}
+
+#loginView .lamp-sway-3.sway-active {
+  animation: ovraLampSway 7.3s ease-in-out -3.4s infinite;
+}
+
+#loginView .lamp-sway-4.sway-active {
+  animation: ovraLampSway 8.0s ease-in-out -1.5s infinite;
+}
+
 /* Editorial Login Panel */
 #loginView .ovra-login-panel {
   position: absolute;
-  z-index: 6;
-  width: 340px;
-  max-width: calc(100vw - 40px);
+  width: 380px;
+  max-width: calc(100vw - 32px);
+  pointer-events: auto;
+  will-change: transform, opacity;
+}
+
+#loginView .ovra-login-heading {
+  font-family: "Inter Tight", "Inter", system-ui, sans-serif;
+  font-weight: 800;
+  font-size: 28px;
+  letter-spacing: -0.03em;
+  color: #21170F;
+  margin-bottom: 14px;
 }
 
 #loginView .ovra-role-tabs {
+  position: relative;
   display: flex;
-  gap: 24px;
+  gap: 26px;
   border-bottom: 1px solid rgba(33, 23, 15, 0.2);
-  margin-bottom: 16px;
+  margin-bottom: 18px;
 }
 
 #loginView .ovra-role-tab {
   background: transparent;
   border: none;
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
-  padding: 6px 0 10px;
+  padding: 6px 0 11px;
   font-family: "Inter", system-ui, sans-serif;
   font-size: 14px;
   font-weight: 500;
   color: rgba(33, 23, 15, 0.52);
   cursor: pointer;
-  transition: color 150ms ease, border-color 150ms ease;
+  transition: color 180ms ease;
 }
 
 #loginView .ovra-role-tab.active {
   color: #21170F;
   font-weight: 700;
-  border-bottom-color: #21170F;
+}
+
+#loginView .ovra-tab-indicator {
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  width: 0;
+  background: #21170F;
+  transition: transform 240ms cubic-bezier(.22, .8, .3, 1), width 240ms cubic-bezier(.22, .8, .3, 1);
+  pointer-events: none;
 }
 
 #loginView .ovra-login-form {
@@ -203,17 +370,24 @@ html.port #loginView .ovra-social {
   gap: 12px;
 }
 
+#loginView .ovra-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
 #loginView input[type="text"],
 #loginView input[type="password"] {
   width: 100%;
-  background: transparent;
+  background: rgba(246, 241, 236, 0.65);
   border: 1.5px solid #21170F;
   border-radius: 0;
-  padding: 11px 14px;
+  padding: 12px 40px 12px 14px;
   font-family: "Inter", system-ui, sans-serif;
   font-size: 14px;
   color: #21170F;
   outline: none;
+  transition: background-color 160ms ease, box-shadow 160ms ease;
 }
 
 #loginView input[type="text"]::placeholder,
@@ -223,7 +397,20 @@ html.port #loginView .ovra-social {
 
 #loginView input[type="text"]:focus,
 #loginView input[type="password"]:focus {
+  background: rgba(255, 255, 255, 0.55);
   box-shadow: 0 0 0 2px rgba(33, 23, 15, 0.14);
+}
+
+#loginView .ovra-input-icon {
+  position: absolute;
+  right: 13px;
+  width: 16px;
+  height: 16px;
+  color: rgba(33, 23, 15, 0.55);
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 #loginView #loginSubmitBtn {
@@ -231,7 +418,7 @@ html.port #loginView .ovra-social {
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  padding: 11px 16px;
+  padding: 12px 16px;
   background: transparent;
   border: 1.5px solid #21170F;
   border-radius: 0;
@@ -292,6 +479,18 @@ html.port #loginView .ovra-social {
 
 #loginView #seedDemoBtn:hover {
   opacity: 0.7;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #loginView .ovra-glow,
+  #loginView .ovra-bokeh,
+  #loginView .ovra-lamp,
+  #loginView .ovra-tab-indicator,
+  #loginView #loginSubmitBtn,
+  #loginView #loginSubmitBtn .btn-arrow {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 /* Buttons */
