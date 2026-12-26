@@ -89,10 +89,15 @@
     function setLoginRole(role) {
     loginRole = role;
     $("tabEmployee").classList.toggle("active", role === "employee");
+    $("tabEmployee").setAttribute("aria-selected", String(role === "employee"));
     $("tabAdmin").classList.toggle("active", role === "admin");
+    $("tabAdmin").setAttribute("aria-selected", String(role === "admin"));
     $("employeeFields").classList.toggle("hidden", role !== "employee");
     $("adminFields").classList.toggle("hidden", role !== "admin");
-    $("loginSubmitBtn").innerHTML = '<span>LOGIN</span><i class="btn-cutout"></i>';
+    const btnText = role === "admin" ? "Login as Admin" : "Login as Employee";
+    $("loginSubmitBtn").innerHTML =
+      `<span class="btn-label">${btnText}</span>` +
+      `<svg class="btn-arrow" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4"></path></svg>`;
     $("loginMessage").textContent = "";
   }
 
@@ -145,6 +150,7 @@
     state.currentUser = null;
     $("appShell").classList.add("hidden");
     $("loginView").classList.remove("hidden");
+    if (window.TaskTrackerLoginIntro) window.TaskTrackerLoginIntro.relayout();
     $("employeeCodeInput").value = "";
     $("adminPasswordInput").value = "";
     renderLoginFooter();
@@ -494,7 +500,7 @@
     $("tabEmployee").addEventListener("click", () => setLoginRole("employee"));
     $("tabAdmin").addEventListener("click", () => setLoginRole("admin"));
     $("loginForm").addEventListener("submit", handleLogin);
-    $("seedDemoBtn").addEventListener("click", () => { seedDemoData(); renderAll(); });
+    $("seedDemoBtn").addEventListener("click", () => { seedDemoData(); if (state.currentUser) renderAll(); });
     $("logoutBtn").addEventListener("click", logout);
 
     document.querySelectorAll(".nav-item[data-view]").forEach(btn => {

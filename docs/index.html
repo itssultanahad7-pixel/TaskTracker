@@ -7,46 +7,82 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-      <div id="loginView" class="login-page">
-    <!-- Radial Tick Ring -->
-    <div class="tick-ring" aria-hidden="true"></div>
+  <div id="loginView" class="ovra-stage">
+    <!-- Editorial Top Chrome -->
+    <a id="ovraLogo" class="ovra-logo intro-hide" href="#" aria-label="TaskTracker">
+      <svg viewBox="0 0 24 22" fill="none" aria-hidden="true">
+        <path d="M12 0 24 10H0Z M12 9 24 19H0Z" fill="#21170F"></path>
+      </svg>
+    </a>
 
-    <div class="login-content">
-      <h1 class="login-title">Login</h1>
+    <nav id="ovraNav" class="ovra-nav intro-hide" aria-label="Intro navigation">
+      <a href="#">Overview</a>
+      <a href="#">Roles</a>
+      <a href="#">Tasks</a>
+    </nav>
 
-      <div class="role-tabs dark-tabs">
-        <button id="tabEmployee" class="role-tab active" type="button">Employee</button>
-        <button id="tabAdmin" class="role-tab" type="button">Admin</button>
+    <div id="ovraSocial" class="ovra-social intro-hide" aria-label="Social links">
+      <a href="#" aria-label="Instagram">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#21170F" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="3" width="18" height="18" rx="5"></rect>
+          <circle cx="12" cy="12" r="4"></circle>
+          <circle cx="17.5" cy="6.5" r="1" fill="#21170F" stroke="none"></circle>
+        </svg>
+      </a>
+      <a href="#" aria-label="Twitter">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#21170F" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M22 5.9a8.4 8.4 0 0 1-2.4.7 4.2 4.2 0 0 0 1.8-2.3 8.3 8.3 0 0 1-2.6 1 4.1 4.1 0 0 0-7 3.8A11.7 11.7 0 0 1 3.3 4.8a4.1 4.1 0 0 0 1.3 5.5 4.1 4.1 0 0 1-1.9-.5v.1a4.1 4.1 0 0 0 3.3 4 4.2 4.2 0 0 1-1.9.1 4.1 4.1 0 0 0 3.8 2.9A8.3 8.3 0 0 1 2 18.6a11.7 11.7 0 0 0 6.3 1.8c7.6 0 11.7-6.3 11.7-11.7v-.5A8.4 8.4 0 0 0 22 5.9Z"></path>
+        </svg>
+      </a>
+      <a href="#" aria-label="Facebook">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#21170F" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3Z"></path>
+        </svg>
+      </a>
+    </div>
+
+    <!-- Giant Strip-Masked Word -->
+    <div id="ovraWord" class="ovra-word intro-hide" aria-hidden="true"></div>
+
+    <!-- 4 Pendant Lamps (Hero) -->
+    <div id="ovraLamps" class="ovra-lamps" aria-hidden="true">
+      <div class="ovra-lamp intro-hide" data-lamp="L1"></div>
+      <div class="ovra-lamp intro-hide" data-lamp="L2"></div>
+      <div class="ovra-lamp intro-hide" data-lamp="L4"></div>
+      <div class="ovra-lamp intro-hide" data-lamp="L3"></div>
+    </div>
+
+    <!-- Editorial Login Panel -->
+    <section id="ovraLoginPanel" class="ovra-login-panel intro-hide" aria-label="Sign in">
+      <div class="ovra-role-tabs" role="tablist" aria-label="Select Role">
+        <button id="tabEmployee" class="ovra-role-tab active" type="button" role="tab" aria-selected="true">Employee</button>
+        <button id="tabAdmin" class="ovra-role-tab" type="button" role="tab" aria-selected="false">Admin</button>
       </div>
 
-      <form id="loginForm" class="dark-login-form">
+      <form id="loginForm" class="ovra-login-form">
         <div id="employeeFields">
-          <div class="pill-input">
-            <input id="employeeCodeInput" type="text" placeholder="Employee Code (e.g. JD4821)" autocomplete="off" />
-            <span class="input-icon">👤</span>
-          </div>
+          <input id="employeeCodeInput" type="text" placeholder="Employee Code (e.g. JD4821)" autocomplete="off" />
         </div>
 
         <div id="adminFields" class="hidden">
-          <div class="pill-input">
-            <input id="adminPasswordInput" type="password" placeholder="Admin Password" />
-            <span class="input-icon">🔒</span>
-          </div>
+          <input id="adminPasswordInput" type="password" placeholder="Admin Password" />
         </div>
 
-        <button id="loginSubmitBtn" class="glow-login-btn" type="submit">
-          <span>LOGIN</span>
-          <i class="btn-cutout"></i>
+        <button id="loginSubmitBtn" class="ovra-submit-btn" type="submit">
+          <span class="btn-label">Login as Employee</span>
+          <svg class="btn-arrow" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2 8h11M9 4l4 4-4 4"></path>
+          </svg>
         </button>
       </form>
 
-      <div id="loginMessage" class="login-message"></div>
+      <div id="loginMessage" class="ovra-login-message" role="alert"></div>
 
-      <div class="login-footer dark-footer">
+      <div class="ovra-login-footer">
         <span id="loginFooterText">No employees found yet. Sign in as Admin to add your first employee.</span>
-        <button id="seedDemoBtn" class="link-btn dark-link" type="button">Load sample employees &amp; tasks</button>
+        <button id="seedDemoBtn" class="ovra-seed-btn" type="button">Load sample employees &amp; tasks</button>
       </div>
-    </div>
+    </section>
   </div>
 
   <!-- Main App Shell (Karva Style) -->
@@ -377,6 +413,7 @@
     </div>
   </div>
 
+  <script src="login-intro.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
