@@ -1,4 +1,4 @@
-const CACHE_NAME = "tasktracker-v2";
+const CACHE_NAME = "tasktracker-v3";
 const ASSETS = [
   "./",
   "./index.html",

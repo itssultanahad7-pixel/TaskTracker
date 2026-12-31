@@ -193,6 +193,281 @@
     showToast("Sample data loaded");
   }
 
+  // Built-in 100-Employee / 200-Task Stress Test Generator (manual trigger only)
+  function buildStressDataset() {
+    let seed = 20261231;
+    const rand = () => {
+      seed |= 0;
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const pick = (arr) => arr[Math.floor(rand() * arr.length)];
+    const randInt = (min, max) => min + Math.floor(rand() * (max - min + 1));
+    const shuffle = (arr) => {
+      const out = arr.slice();
+      for (let i = out.length - 1; i > 0; i--) {
+        const j = Math.floor(rand() * (i + 1));
+        [out[i], out[j]] = [out[j], out[i]];
+      }
+      return out;
+    };
+    const pad = (n, w) => String(n).padStart(w, "0");
+
+    const firstNames = [
+      "Liam", "Olivia", "Noah", "Emma", "Oliver", "Ava", "Elijah", "Charlotte",
+      "James", "Sophia", "William", "Amelia", "Benjamin", "Isabella", "Lucas", "Mia",
+      "Henry", "Evelyn", "Theodore", "Harper", "Mateo", "Camila", "Daniel", "Sofia",
+      "Aiden", "Aria", "Joseph", "Layla", "Samuel", "Chloe", "David", "Grace",
+      "Tariq", "Amina", "Zain", "Nadia", "Rohan", "Priya", "Arjun", "Ananya",
+      "Kenji", "Yuki", "Sora", "Mei", "Carlos", "Elena", "Diego", "Lucia",
+      "Marcus", "Hannah", "Caleb", "Nora", "Owen", "Zoe", "Nathan", "Leah",
+      "Isaac", "Maya", "Ryan", "Ruby", "Adrian", "Stella", "Leo", "Hazel"
+    ];
+    const middleNames = [
+      "Marie", "James", "Lee", "Grace", "Alexander", "Rose", "Ray", "Anne",
+      "Paul", "Lynn", "Raza", "Claire", "Alan", "Hope", "Jay", "Nicole",
+      "Scott", "Mae", "Dean", "Beth", "Kiran", "Dawn", "Cole", "Jean"
+    ];
+    const lastNames = [
+      "Miller", "Kim", "Patel", "Garcia", "Nguyen", "Johnson", "Williams", "Brown",
+      "Jones", "Martinez", "Hernandez", "Lopez", "Gonzalez", "Wilson", "Anderson", "Thomas",
+      "Taylor", "Moore", "Jackson", "Martin", "Lee", "Perez", "Thompson", "White",
+      "Harris", "Sanchez", "Clark", "Ramirez", "Lewis", "Robinson", "Walker", "Young",
+      "Allen", "King", "Wright", "Scott", "Torres", "Hill", "Flores", "Green",
+      "Adams", "Nelson", "Baker", "Hall", "Rivera", "Campbell", "Mitchell", "Carter",
+      "Roberts", "Ahmed", "Khan", "Hassan", "Ali", "Malik", "Sato", "Tanaka",
+      "Park", "Choi", "Silva", "Costa", "Novak", "Kowalski", "Brooks", "Bennett"
+    ];
+    const streets = [
+      "Oak Ave", "Maple St", "Cedar Blvd", "Pine Ln", "Market St", "Elm Rd",
+      "Sunset Dr", "Highland Ave", "River Rd", "Parkway Blvd", "Main St", "Lakeview Dr",
+      "Birch Way", "Walnut St", "Sycamore Ave", "Meadow Ln"
+    ];
+    const cities = [
+      "Austin, TX", "Seattle, WA", "Denver, CO", "Chicago, IL", "Boston, MA",
+      "Atlanta, GA", "San Diego, CA", "Portland, OR", "Raleigh, NC", "Phoenix, AZ",
+      "Minneapolis, MN", "Miami, FL", "Nashville, TN", "Columbus, OH", "Dallas, TX"
+    ];
+    const schedules = [
+      { on: "Mon-Fri", off: "Sat-Sun" },
+      { on: "Mon-Fri", off: "Sat-Sun" },
+      { on: "Tue-Sat", off: "Sun-Mon" },
+      { on: "Sun-Thu", off: "Fri-Sat" },
+      { on: "Mon-Thu", off: "Fri-Sun" }
+    ];
+    const departments = [
+      {
+        name: "Engineering",
+        roles: ["Frontend Developer", "Backend Engineer", "QA Automation Engineer", "DevOps Engineer", "Staff Engineer"],
+        tasks: [
+          ["Refactor authentication middleware", "Simplify token verification and add unit tests."],
+          ["Fix mobile table horizontal overflow", "Verify responsive wrapping on 390px viewports."],
+          ["Upgrade CI build cache", "Trim dependency install time in pull request checks."],
+          ["Audit API error handling", "Standardize HTTP status codes and JSON error messages."],
+          ["Optimize SQLite query indexes", "Add covering index checks for large employee rosters."],
+          ["Review pull request backlog", "Complete code review for pending feature branches."]
+        ]
+      },
+      {
+        name: "Operations",
+        roles: ["Operations Coordinator", "Logistics Analyst", "Facilities Lead", "Process Manager", "Supply Specialist"],
+        tasks: [
+          ["Update quarterly vendor scorecard", "Score delivery SLAs and renewal terms for Q1."],
+          ["Audit warehouse safety checklist", "Confirm fire exit signage and equipment logs."],
+          ["Reconcile regional shipping invoices", "Match carrier charges against dispatch manifests."],
+          ["Prepare office seating plan", "Assign desks for incoming new hires this month."],
+          ["Schedule fleet maintenance", "Book preventative service windows for delivery vans."],
+          ["Document escalation SOP", "Clarify weekend on-call contacts and SLA thresholds."]
+        ]
+      },
+      {
+        name: "Product",
+        roles: ["Product Manager", "Associate PM", "Product Analyst", "Technical PM", "Growth Strategist"],
+        tasks: [
+          ["Draft Q1 roadmap brief", "Outline top three customer-requested workflow upgrades."],
+          ["Analyze feature adoption funnel", "Summarize weekly active usage across admin roles."],
+          ["Run customer feedback synthesis", "Tag recurring pain points from recent interviews."],
+          ["Prioritize backlog bugs", "Triage high-impact issues ahead of next sprint planning."],
+          ["Write release notes draft", "Highlight priority badges, edit modal, and toast alerts."],
+          ["Align KPI targets with leadership", "Finalize quarterly completion-rate goals."]
+        ]
+      },
+      {
+        name: "Design",
+        roles: ["UI/UX Designer", "Product Designer", "Visual Designer", "Research Lead", "Design Systems Engineer"],
+        tasks: [
+          ["Audit color contrast ratios", "Verify espresso ink and brick badges pass WCAG AA."],
+          ["Polish mobile sidebar navigation", "Design accessible drawer trigger for narrow screens."],
+          ["Create empty-state illustrations", "Draft lightweight SVG art for zero-task dashboards."],
+          ["Refine modal spacing tokens", "Align form padding across add, edit, and confirm dialogs."],
+          ["Test onboarding prototype", "Run 5 moderated sessions with new team leads."],
+          ["Update typography scale docs", "Document Inter Tight heading weights and line heights."]
+        ]
+      },
+      {
+        name: "Finance",
+        roles: ["Financial Analyst", "Senior Accountant", "Payroll Specialist", "FP&A Lead", "Accounts Payable Clerk"],
+        tasks: [
+          ["Close monthly expense ledger", "Verify corporate card receipts and department codes."],
+          ["Prepare payroll variance report", "Compare overtime costs against budgeted forecast."],
+          ["Review contractor tax forms", "Collect updated W-9 and W-8BEN filings before deadline."],
+          ["Forecast Q2 SaaS renewals", "Flag annual seat upgrades needing manager approval."],
+          ["Audit travel reimbursement claims", "Approve pending field-visit receipts."],
+          ["Reconcile bank statement balances", "Resolve outstanding checks from last billing cycle."]
+        ]
+      },
+      {
+        name: "Human Resources",
+        roles: ["HR Generalist", "Talent Acquisition Lead", "People Ops Specialist", "Training Coordinator", "HRBP"],
+        tasks: [
+          ["Finalize new-hire onboarding packet", "Add updated remote-work and security guidelines."],
+          ["Schedule annual review check-ins", "Coordinate calendar invites for all department managers."],
+          ["Review benefits enrollment tracker", "Follow up with staff missing plan selections."],
+          ["Update shift rotation policy", "Document Tue-Sat and Sun-Thu swap approval steps."],
+          ["Post engineering job opening", "Publish role requirements on internal referral board."],
+          ["Compile engagement survey summary", "Group anonymous themes by team and tenure."]
+        ]
+      },
+      {
+        name: "Marketing",
+        roles: ["Content Strategist", "Demand Gen Manager", "SEO Specialist", "Brand Designer", "Social Media Lead"],
+        tasks: [
+          ["Publish winter product announcement", "Coordinate blog post, changelog, and social assets."],
+          ["Audit email drip conversion rates", "Test subject lines for trial-to-active onboarding flow."],
+          ["Prepare partner webinar deck", "Build slides showing team productivity workflows."],
+          ["Update landing page metadata", "Improve search descriptions and Open Graph previews."],
+          ["Plan Q1 content calendar", "Assign weekly case studies and tutorial topics."],
+          ["Track campaign attribution tags", "Clean up UTM naming conventions across ad channels."]
+        ]
+      },
+      {
+        name: "Customer Support",
+        roles: ["Support Lead", "Technical Support Rep", "Client Success Manager", "Escalation Specialist", "Helpdesk Analyst"],
+        tasks: [
+          ["Clear escalated ticket queue", "Respond to priority billing and access requests."],
+          ["Update PWA install help article", "Add iOS Safari and Android Chrome screenshots."],
+          ["Review CSAT weekly trends", "Flag tickets with response times above 4 hours."],
+          ["Run client renewal check-in calls", "Confirm seat counts and upcoming training needs."],
+          ["Build macro templates for imports", "Explain JSON backup format and recovery steps."],
+          ["QA employee code login FAQ", "Clarify case-insensitive code entry for new hires."]
+        ]
+      }
+    ];
+
+    const employees = [];
+    const usedEmails = new Set();
+    for (let i = 1; i <= 100; i++) {
+      const code = `EMP${pad(i, 3)}`;
+      const firstName = firstNames[(i * 7 + randInt(0, firstNames.length - 1)) % firstNames.length];
+      const lastName = lastNames[(i * 11 + randInt(0, lastNames.length - 1)) % lastNames.length];
+      const middleName = rand() < 0.6 ? pick(middleNames) : "";
+      const slug = `${firstName}.${lastName}`.toLowerCase().replace(/[^a-z.]/g, "");
+      let email = `${slug}${pad(i, 3)}@tasktracker.io`;
+      let suffix = 1;
+      while (usedEmails.has(email)) email = `${slug}${pad(i, 3)}_${suffix++}@tasktracker.io`;
+      usedEmails.add(email);
+      const phone = `(555) ${randInt(201, 899)}-${pad(randInt(0, 9999), 4)}`;
+      const hireYear = randInt(2021, 2026);
+      const hireMonth = hireYear === 2026 ? randInt(1, 11) : randInt(1, 12);
+      const hireDay = randInt(1, 28);
+      const hireDate = `${hireYear}-${pad(hireMonth, 2)}-${pad(hireDay, 2)}`;
+      const address = `${randInt(100, 9899)} ${pick(streets)}, ${pick(cities)}`;
+      const dept = departments[(i - 1) % departments.length];
+      const role = pick(dept.roles);
+      const sched = pick(schedules);
+      employees.push({
+        code,
+        firstName,
+        middleName,
+        lastName,
+        email,
+        phone,
+        hireDate,
+        address,
+        department: dept.name,
+        role,
+        onDays: sched.on,
+        offDays: sched.off
+      });
+    }
+
+    const counts = shuffle([...Array(25).fill(1), ...Array(50).fill(2), ...Array(25).fill(3)]);
+    const assignees = [];
+    employees.forEach((emp, idx) => {
+      const dept = departments.find(d => d.name === emp.department);
+      for (let k = 0; k < counts[idx]; k++) assignees.push({ emp, dept });
+    });
+
+    const buckets = shuffle([...Array(70).fill("Completed"), ...Array(85).fill("Pending"), ...Array(45).fill("Overdue")]);
+    const priorities = shuffle([...Array(60).fill("High"), ...Array(85).fill("Medium"), ...Array(55).fill("Low")]);
+
+    const tasks = [];
+    for (let i = 1; i <= 200; i++) {
+      const { emp, dept } = assignees[i - 1];
+      const [baseTitle, baseDesc] = dept.tasks[(i + randInt(0, dept.tasks.length - 1)) % dept.tasks.length];
+      const bucket = buckets[i - 1];
+      let dueDate;
+      let status = "Pending";
+      if (bucket === "Completed") {
+        dueDate = offsetDateStr(randInt(-28, 7));
+        status = "Completed";
+      } else if (bucket === "Pending") {
+        dueDate = offsetDateStr(randInt(0, 21));
+      } else {
+        dueDate = offsetDateStr(randInt(-25, -1));
+      }
+      tasks.push({
+        id: `TSK${pad(i, 3)}`,
+        employeeCode: emp.code,
+        title: `${baseTitle} (#${i})`,
+        description: `${baseDesc} Owner: ${emp.firstName} ${emp.lastName} (${emp.department}).`,
+        dueDate,
+        priority: priorities[i - 1],
+        status
+      });
+    }
+
+    const activity = [];
+    for (let i = 0; i < 10; i++) {
+      const t = tasks[i * 19];
+      const emp = employees.find(e => e.code === t.employeeCode);
+      const verb = t.status === "Completed" ? "completed" : "updated";
+      activity.push({
+        text: `${emp.firstName} ${emp.lastName} ${verb} "${t.title}"`,
+        sub: "",
+        at: new Date(Date.now() - (i + 1) * 14 * 60000).toISOString()
+      });
+    }
+
+    return { employees, tasks, activity };
+  }
+
+  function loadStressTestData() {
+    const dataset = buildStressDataset();
+    state.employees = dataset.employees;
+    state.tasks = dataset.tasks;
+    state.activity = dataset.activity.slice(0, MAX_ACTIVITY_STORED);
+    const actor = state.currentUser ? state.currentUser.name : "Admin";
+    addActivity(`${actor} loaded 100 test employees & 200 tasks`);
+    saveLocal();
+    persist();
+    renderLoginFooter();
+    if (state.currentUser) renderAll();
+    showToast("Loaded 100 test employees & 200 tasks");
+  }
+
+  function promptLoadStressData() {
+    openConfirmModal(
+      "Load 100 Test Employees & 200 Tasks",
+      "Replace the current workspace data with 100 generated employees (EMP001–EMP100) and 200 mixed-status tasks (including overdue items)?",
+      loadStressTestData,
+      "Load Test Data",
+      false
+    );
+  }
+
   // Login UI
   let loginRole = "employee";
     function setLoginRole(role) {
@@ -289,6 +564,7 @@
   }
 
   function renderAll() {
+    if (!state.currentUser) return;
     renderHeader();
     renderKPIs();
     renderTodayStats();
@@ -360,39 +636,70 @@
     const wrap = $("barChart");
     wrap.innerHTML = "";
     const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+    const counts = Array(7).fill(0);
     const tasks = scopedTasks();
+    tasks.forEach(t => {
+      if (!t.dueDate) return;
+      const d = new Date(`${t.dueDate}T00:00:00`);
+      if (Number.isNaN(d.getTime())) return;
+      const monIdx = (d.getDay() + 6) % 7;
+      counts[monIdx]++;
+    });
+    const maxCount = Math.max(1, ...counts);
+    const frag = document.createDocumentFragment ? document.createDocumentFragment() : null;
+    const target = frag || wrap;
     days.forEach((d, idx) => {
-      const count = Math.max(1, Math.min(10, Math.round((tasks.length + idx * 2) % 9) + 2));
+      const count = counts[idx];
+      const pct = tasks.length ? Math.max(6, Math.round((count / maxCount) * 100)) : 6;
       const col = document.createElement("div");
       col.className = "bar-col";
-      col.innerHTML = `<div class="bar" style="height:${count * 10}%"></div><span class="bar-label">${d}</span>`;
-      wrap.appendChild(col);
+      col.title = `${d}: ${count} task(s)`;
+      col.innerHTML = `<div class="bar" style="height:${pct}%"></div><span class="bar-label">${d}</span>`;
+      target.appendChild(col);
     });
+    if (frag) wrap.appendChild(frag);
   }
 
   function renderHeatmap() {
     const grid = $("heatmapGrid");
     grid.innerHTML = "";
-    grid.appendChild(Object.assign(document.createElement("div"), { className: "hm-head" }));
+    const frag = document.createDocumentFragment ? document.createDocumentFragment() : null;
+    const target = frag || grid;
+    target.appendChild(Object.assign(document.createElement("div"), { className: "hm-head" }));
     ["W1", "W2", "W3", "W4"].forEach(w => {
       const h = document.createElement("div");
       h.className = "hm-head";
       h.textContent = w;
-      grid.appendChild(h);
+      target.appendChild(h);
     });
+    const byDate = new Map();
+    scopedTasks().forEach(t => {
+      if (!t.dueDate) return;
+      const st = getDisplayStatus(t);
+      const prev = byDate.get(t.dueDate);
+      if (prev === "Overdue" || st === "Overdue") byDate.set(t.dueDate, "Overdue");
+      else if (prev === "Pending" || st === "Pending") byDate.set(t.dueDate, "Pending");
+      else byDate.set(t.dueDate, "Completed");
+    });
+    const statusClass = { Completed: "green", Pending: "blue", Overdue: "red" };
     const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-    const colors = ["green", "blue", "purple", "green", "red", "blue", "green"];
     days.forEach((d, r) => {
       const label = document.createElement("div");
       label.className = "hm-day";
       label.textContent = d;
-      grid.appendChild(label);
+      target.appendChild(label);
       for (let c = 0; c < 4; c++) {
+        const dayOffset = -((3 - c) * 7 + (6 - r));
+        const iso = offsetDateStr(dayOffset);
+        const st = byDate.get(iso);
+        const cls = st ? statusClass[st] : "purple";
         const cell = document.createElement("div");
-        cell.className = `hm-cell ${colors[(r + c) % colors.length]}`;
-        grid.appendChild(cell);
+        cell.className = `hm-cell ${cls}`;
+        cell.title = `${iso}: ${st || "No tasks"}`;
+        target.appendChild(cell);
       }
     });
+    if (frag) grid.appendChild(frag);
   }
 
   function renderActivity() {
@@ -420,6 +727,8 @@
     const body = $("employeesTableBody");
     if (!body) return;
     body.innerHTML = "";
+    const frag = document.createDocumentFragment ? document.createDocumentFragment() : null;
+    const target = frag || body;
     state.employees.forEach(emp => {
       const tr = document.createElement("tr");
       const fullName = `${emp.firstName || ""} ${emp.middleName || ""} ${emp.lastName || ""}`.replace(/\s+/g, " ").trim();
@@ -430,8 +739,9 @@
         <td>${escapeHtml(emp.phone || "")}</td>
         <td>${escapeHtml(emp.hireDate || "-")}</td>
         <td><button class="btn-outline btn-sm" type="button" onclick="window.__deleteEmployee('${escapeHtml(emp.code)}')">Delete</button></td>`;
-      body.appendChild(tr);
+      target.appendChild(tr);
     });
+    if (frag) body.appendChild(frag);
   }
 
   function renderEmployeeInfoForm() {
@@ -463,10 +773,13 @@
     if (!body) return;
     const filter = $("taskStatusFilter")?.value || "All";
     const isAdmin = state.currentUser && state.currentUser.role === "admin";
+    const empMap = new Map(state.employees.map(e => [e.code, e]));
     const tasks = scopedTasks().filter(t => filter === "All" || getDisplayStatus(t) === filter);
     body.innerHTML = "";
+    const frag = document.createDocumentFragment ? document.createDocumentFragment() : null;
+    const target = frag || body;
     tasks.forEach(t => {
-      const emp = state.employees.find(e => e.code === t.employeeCode);
+      const emp = empMap.get(t.employeeCode);
       const priority = normalizePriority(t.priority);
       const displayStatus = getDisplayStatus(t);
       const safeId = escapeHtml(t.id);
@@ -484,14 +797,20 @@
             <button class="btn-outline btn-sm" type="button" onclick="window.__deleteTask('${safeId}')">Delete</button>
           </div>
         </td>`;
-      body.appendChild(tr);
+      target.appendChild(tr);
     });
+    if (frag) body.appendChild(frag);
   }
 
   // Confirmation Modal Helper
-  function openConfirmModal(title, message, onConfirm) {
+  function openConfirmModal(title, message, onConfirm, confirmLabel = "Delete", isDanger = true) {
     $("confirmModalTitle").textContent = title;
     $("confirmModalText").textContent = message;
+    const btn = $("confirmDeleteBtn");
+    if (btn) {
+      btn.textContent = confirmLabel;
+      btn.className = isDanger ? "btn-danger" : "btn-primary";
+    }
     pendingConfirmAction = onConfirm;
     $("confirmDeleteModal").classList.remove("hidden");
   }
@@ -773,6 +1092,8 @@
     $("exportBtn").addEventListener("click", exportJson);
     $("importBtn").addEventListener("click", () => $("importFileInput").click());
     $("importFileInput").addEventListener("change", importJson);
+    $("loadStressDataBtn")?.addEventListener("click", promptLoadStressData);
+    $("loginLoadStressBtn")?.addEventListener("click", promptLoadStressData);
   }
 
   // Init
