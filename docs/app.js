@@ -137,12 +137,60 @@
     saveStoredActivity();
   }
 
-  function normalizeTasks(list) {
-    return (Array.isArray(list) ? list : []).map(t => ({
-      ...t,
+  function normalizeEmployee(e) {
+    if (!e || typeof e !== "object") return null;
+    return {
+      code: String(e.code || e.emp_id || "").trim(),
+      firstName: String(e.firstName ?? e.first_name ?? "").trim(),
+      middleName: String(e.middleName ?? e.middle_name ?? "").trim(),
+      lastName: String(e.lastName ?? e.last_name ?? "").trim(),
+      email: String(e.email || "").trim(),
+      phone: String(e.phone || "").trim(),
+      hireDate: String(e.hireDate ?? e.hire_date ?? "").trim(),
+      address: String(e.address || "").trim(),
+      department: String(e.department || "Unassigned").trim() || "Unassigned",
+      role: String(e.role ?? e.job_title ?? "Unassigned").trim() || "Unassigned",
+      onDays: String(e.onDays ?? e.on_days ?? "Mon-Fri").trim() || "Mon-Fri",
+      offDays: String(e.offDays ?? e.off_days ?? "Sat-Sun").trim() || "Sat-Sun"
+    };
+  }
+
+  function normalizeEmployees(list) {
+    return (Array.isArray(list) ? list : []).map(normalizeEmployee).filter(Boolean);
+  }
+
+  function normalizeTask(t) {
+    if (!t || typeof t !== "object") return null;
+    const rawStatus = String(t.status || "").trim().toLowerCase();
+    const status = (rawStatus === "completed" || rawStatus === "complete") ? "Completed" : "Pending";
+    return {
+      id: String(t.id || ""),
+      employeeCode: String(t.employeeCode ?? t.assignee ?? "").trim(),
+      title: String(t.title || "").trim(),
+      description: String(t.description || "").trim(),
+      dueDate: String(t.dueDate ?? t.due ?? "").trim(),
       priority: normalizePriority(t.priority),
-      status: t.status === "Completed" ? "Completed" : "Pending"
-    }));
+      status
+    };
+  }
+
+  function normalizeTasks(list) {
+    return (Array.isArray(list) ? list : []).map(normalizeTask).filter(Boolean);
+  }
+
+  async function apiJson(url, method = "GET", body = null) {
+    try {
+      const opts = { method, headers: {} };
+      if (body !== null) {
+        opts.headers["Content-Type"] = "application/json";
+        opts.body = JSON.stringify(body);
+      }
+      const res = await fetch(url, opts);
+      if (!res.ok) return null;
+      return await res.json();
+    } catch {
+      return null;
+    }
   }
 
   async function detectModeAndBootstrap() {
@@ -151,7 +199,7 @@
       if (res.ok) {
         state.mode = "api";
         const boot = await fetch("/api/bootstrap").then(r => r.json());
-        state.employees = boot.employees || [];
+        state.employees = normalizeEmployees(boot.employees);
         state.tasks = normalizeTasks(boot.tasks);
         state.activity = (Array.isArray(boot.activity) && boot.activity.length)
           ? boot.activity.slice(0, MAX_ACTIVITY_STORED)
@@ -162,7 +210,7 @@
     } catch {}
     state.mode = "local";
     const data = loadLocal();
-    state.employees = data.employees || [];
+    state.employees = normalizeEmployees(data.employees);
     state.tasks = normalizeTasks(data.tasks);
     state.activity = data.activity || [];
   }
@@ -577,7 +625,18 @@
     openConfirmModal(
       "Delete Employee",
       `Delete ${label} and all of their assigned tasks? This cannot be undone.`,
-      () => {
+      async () => {
+        const assignedTasks = state.tasks.filter(t => t.employeeCode === code);
+        if (state.mode === "api") {
+          const res = await apiJson(`/api/employees/${encodeURIComponent(code)}`, "DELETE");
+          if (!res) {
+            showToast("Could not delete employee on server", "error");
+            return;
+          }
+          for (const t of assignedTasks) {
+            await apiJson(`/api/tasks/${encodeURIComponent(t.id)}`, "DELETE");
+          }
+        }
         state.employees = state.employees.filter(e => e.code !== code);
         state.tasks = state.tasks.filter(t => t.employeeCode !== code);
         addActivity(`${state.currentUser.name} deleted employee ${label}`);
@@ -604,10 +663,19 @@
     openModal("editTaskModal");
   };
 
-  window.__toggleTask = (id) => {
+  window.__toggleTask = async (id) => {
     const t = state.tasks.find(x => x.id === id);
     if (!t) return;
-    t.status = t.status === "Completed" ? "Pending" : "Completed";
+    const nextStatus = t.status === "Completed" ? "Pending" : "Completed";
+    if (state.mode === "api") {
+      const apiStatus = nextStatus === "Completed" ? "Complete" : "To do";
+      const res = await apiJson(`/api/tasks/${encodeURIComponent(t.id)}`, "PATCH", { status: apiStatus });
+      if (!res) {
+        showToast("Could not update task on server", "error");
+        return;
+      }
+    }
+    t.status = nextStatus;
     addActivity(`${state.currentUser.name} marked "${t.title}" as ${t.status}`);
     persist();
     renderAll();
@@ -620,7 +688,14 @@
     openConfirmModal(
       "Delete Task",
       `Delete ${label}? This cannot be undone.`,
-      () => {
+      async () => {
+        if (state.mode === "api") {
+          const res = await apiJson(`/api/tasks/${encodeURIComponent(id)}`, "DELETE");
+          if (!res) {
+            showToast("Could not delete task on server", "error");
+            return;
+          }
+        }
         state.tasks = state.tasks.filter(x => x.id !== id);
         if (t) addActivity(`${state.currentUser.name} deleted task "${t.title}"`);
         persist();
@@ -631,29 +706,54 @@
   };
 
   // Forms Submit
-  function handleAddEmployee(e) {
+  async function handleAddEmployee(e) {
     e.preventDefault();
     const firstName = $("empFirstName").value.trim();
     const lastName = $("empLastName").value.trim();
     const email = $("empEmail").value.trim();
     if (!firstName || !lastName || !email) return;
-    const code = generateCode(firstName);
-    const emp = {
-      code,
-      firstName,
-      middleName: $("empMiddleName").value.trim(),
-      lastName,
-      email,
-      phone: $("empPhone").value.trim(),
-      hireDate: $("empHireDate").value.trim(),
-      address: $("empAddress").value.trim(),
-      department: "Unassigned",
-      role: "Unassigned",
-      onDays: "Mon-Fri",
-      offDays: "Sat-Sun"
-    };
+    const middleName = $("empMiddleName").value.trim();
+    const phone = $("empPhone").value.trim();
+    const hireDate = $("empHireDate").value.trim();
+    const address = $("empAddress").value.trim();
+    let emp;
+    if (state.mode === "api") {
+      const res = await apiJson("/api/employees", "POST", {
+        first_name: firstName,
+        middle_name: middleName,
+        last_name: lastName,
+        email,
+        phone,
+        hire_date: hireDate,
+        address,
+        department: "Unassigned",
+        job_title: "Unassigned",
+        on_days: "Mon-Fri",
+        off_days: "Sat-Sun"
+      });
+      if (!res || !res.employee) {
+        showToast("Could not add employee on server", "error");
+        return;
+      }
+      emp = normalizeEmployee(res.employee);
+    } else {
+      emp = {
+        code: generateCode(firstName),
+        firstName,
+        middleName,
+        lastName,
+        email,
+        phone,
+        hireDate,
+        address,
+        department: "Unassigned",
+        role: "Unassigned",
+        onDays: "Mon-Fri",
+        offDays: "Sat-Sun"
+      };
+    }
     state.employees.push(emp);
-    addActivity(`Admin added ${firstName} ${lastName} (${code})`);
+    addActivity(`Admin added ${emp.firstName} ${emp.lastName} (${emp.code})`);
     persist();
     closeModal("addEmployeeModal");
     $("addEmployeeForm").reset();
@@ -661,18 +761,34 @@
     showToast("Employee added");
   }
 
-  function handleSaveEmployeeInfo(e) {
+  async function handleSaveEmployeeInfo(e) {
     e.preventDefault();
     const selectedCode = $("infoEmployeeSelect").value;
     const emp = state.employees.find(x => x.code === selectedCode);
     if (!emp) return;
-    const newCode = $("infoCode").value.trim() || emp.code;
     const oldCode = emp.code;
+    const department = $("infoDepartment").value.trim() || "Unassigned";
+    const role = $("infoRole").value.trim() || "Unassigned";
+    const onDays = $("infoShiftDays").value.trim() || "Mon-Fri";
+    const offDays = $("infoOffDays").value.trim() || "Sat-Sun";
+    if (state.mode === "api") {
+      const res = await apiJson(`/api/employees/${encodeURIComponent(oldCode)}`, "PATCH", {
+        department,
+        job_title: role,
+        on_days: onDays,
+        off_days: offDays
+      });
+      if (!res) {
+        showToast("Could not update employee info on server", "error");
+        return;
+      }
+    }
+    const newCode = state.mode === "api" ? oldCode : ($("infoCode").value.trim() || oldCode);
     emp.code = newCode;
-    emp.department = $("infoDepartment").value.trim() || "Unassigned";
-    emp.role = $("infoRole").value.trim() || "Unassigned";
-    emp.onDays = $("infoShiftDays").value.trim() || "Mon-Fri";
-    emp.offDays = $("infoOffDays").value.trim() || "Sat-Sun";
+    emp.department = department;
+    emp.role = role;
+    emp.onDays = onDays;
+    emp.offDays = offDays;
     state.tasks.forEach(t => {
       if (t.employeeCode === oldCode) t.employeeCode = newCode;
     });
@@ -682,7 +798,7 @@
     showToast("Employee info saved");
   }
 
-  function handleAddTask(e) {
+  async function handleAddTask(e) {
     e.preventDefault();
     const title = $("taskTitleInput").value.trim();
     if (!title) return;
@@ -697,17 +813,37 @@
       }
       employeeCode = fallback;
     }
-    const task = {
-      id: "t" + Date.now(),
-      employeeCode,
-      title,
-      description: $("taskDescInput").value.trim(),
-      dueDate: $("taskDueDateInput").value || todayStr(),
-      priority: normalizePriority($("taskPriorityInput")?.value),
-      status: "Pending"
-    };
+    const description = $("taskDescInput").value.trim();
+    const dueDate = $("taskDueDateInput").value || todayStr();
+    const priority = normalizePriority($("taskPriorityInput")?.value);
+    let task;
+    if (state.mode === "api") {
+      const res = await apiJson("/api/tasks", "POST", {
+        title,
+        description,
+        priority,
+        status: "To do",
+        due: dueDate,
+        assignee: employeeCode
+      });
+      if (!res || !res.task) {
+        showToast("Could not save task on server", "error");
+        return;
+      }
+      task = normalizeTask(res.task);
+    } else {
+      task = {
+        id: "t" + Date.now(),
+        employeeCode,
+        title,
+        description,
+        dueDate,
+        priority,
+        status: "Pending"
+      };
+    }
     state.tasks.unshift(task);
-    addActivity(`${state.currentUser.name} added task "${title}"`);
+    addActivity(`${state.currentUser.name} added task "${task.title}"`);
     persist();
     closeModal("addTaskModal");
     $("addTaskForm").reset();
@@ -717,21 +853,37 @@
     showToast("Task saved");
   }
 
-  function handleEditTask(e) {
+  async function handleEditTask(e) {
     e.preventDefault();
     const id = $("editTaskId").value;
     const t = state.tasks.find(x => x.id === id);
     if (!t) return;
     const title = $("editTaskTitleInput").value.trim();
     if (!title) return;
-    t.title = title;
-    t.description = $("editTaskDescInput").value.trim();
-    t.priority = normalizePriority($("editTaskPriorityInput")?.value);
-    t.dueDate = $("editTaskDueDateInput").value || "";
-    if (state.currentUser && state.currentUser.role === "admin") {
-      const assigned = $("editTaskEmployeeSelect")?.value;
-      if (assigned) t.employeeCode = assigned;
+    const description = $("editTaskDescInput").value.trim();
+    const priority = normalizePriority($("editTaskPriorityInput")?.value);
+    const dueDate = $("editTaskDueDateInput").value || "";
+    const assignee = (state.currentUser && state.currentUser.role === "admin" && $("editTaskEmployeeSelect")?.value)
+      ? $("editTaskEmployeeSelect").value
+      : t.employeeCode;
+    if (state.mode === "api") {
+      const res = await apiJson(`/api/tasks/${encodeURIComponent(t.id)}`, "PATCH", {
+        title,
+        description,
+        priority,
+        due: dueDate,
+        assignee
+      });
+      if (!res) {
+        showToast("Could not update task on server", "error");
+        return;
+      }
     }
+    t.title = title;
+    t.description = description;
+    t.priority = priority;
+    t.dueDate = dueDate;
+    t.employeeCode = assignee;
     addActivity(`${state.currentUser.name} updated task "${t.title}"`);
     persist();
     closeModal("editTaskModal");
@@ -793,7 +945,7 @@
     reader.onload = () => {
       try {
         const parsed = JSON.parse(reader.result);
-        if (Array.isArray(parsed.employees)) state.employees = parsed.employees;
+        if (Array.isArray(parsed.employees)) state.employees = normalizeEmployees(parsed.employees);
         if (Array.isArray(parsed.tasks)) state.tasks = normalizeTasks(parsed.tasks);
         if (Array.isArray(parsed.activity)) {
           state.activity = parsed.activity.slice(0, MAX_ACTIVITY_STORED);
