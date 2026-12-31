@@ -186,29 +186,29 @@
           <div class="kpi-card">
             <div class="kpi-head"><span class="kpi-icon blue">👥</span> Total Employees</div>
             <div class="kpi-value" id="kpiEmployees">0</div>
-            <div class="seg-bar"><span class="seg-fill blue" style="width:70%"></span></div>
+            <div class="seg-bar"><span id="kpiEmployeesBar" class="seg-fill blue" style="width:70%"></span></div>
             <div class="kpi-foot muted">Registered team members</div>
           </div>
 
           <div class="kpi-card">
             <div class="kpi-head"><span class="kpi-icon orange">⏳</span> Pending Tasks</div>
             <div class="kpi-value" id="kpiPending">0</div>
-            <div class="seg-bar"><span class="seg-fill orange" style="width:55%"></span></div>
-            <div class="kpi-foot muted">Waiting to be completed</div>
+            <div class="seg-bar"><span id="kpiPendingBar" class="seg-fill orange" style="width:55%"></span></div>
+            <div id="kpiPendingFoot" class="kpi-foot muted">Waiting to be completed</div>
           </div>
 
           <div class="kpi-card">
             <div class="kpi-head"><span class="kpi-icon green">✅</span> Completed Tasks</div>
             <div class="kpi-value" id="kpiCompleted">0</div>
-            <div class="seg-bar"><span class="seg-fill green" style="width:80%"></span></div>
+            <div class="seg-bar"><span id="kpiCompletedBar" class="seg-fill green" style="width:80%"></span></div>
             <div class="kpi-foot muted">Finished successfully</div>
           </div>
 
           <div class="kpi-card">
             <div class="kpi-head"><span class="kpi-icon purple">📋</span> Total Tasks</div>
             <div class="kpi-value" id="kpiTotalTasks">0</div>
-            <div class="seg-bar"><span class="seg-fill purple" style="width:65%"></span></div>
-            <div class="kpi-foot muted">Across workspace</div>
+            <div class="seg-bar"><span id="kpiTotalBar" class="seg-fill purple" style="width:65%"></span></div>
+            <div id="kpiTotalFoot" class="kpi-foot muted">Across workspace</div>
           </div>
         </div>
 
@@ -350,6 +350,7 @@
               <select id="taskStatusFilter">
                 <option value="All">All</option>
                 <option value="Pending">Pending</option>
+                <option value="Overdue">Overdue</option>
                 <option value="Completed">Completed</option>
               </select>
               <button id="addTaskInlineBtn" class="btn-primary" type="button">+ New Task</button>
@@ -361,6 +362,7 @@
                 <tr>
                   <th>Task</th>
                   <th class="admin-only">Employee</th>
+                  <th>Priority</th>
                   <th>Due Date</th>
                   <th>Status</th>
                   <th>Actions</th>
@@ -439,7 +441,15 @@
           <input id="taskDescInput" type="text" />
         </div>
         <div class="form-row">
-          <label>Due Date</label>
+          <label for="taskPriorityInput">Priority</label>
+          <select id="taskPriorityInput">
+            <option value="Low">Low</option>
+            <option value="Medium" selected>Medium</option>
+            <option value="High">High</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <label for="taskDueDateInput">Due Date</label>
           <input id="taskDueDateInput" type="date" />
         </div>
         <div class="form-actions">
@@ -449,6 +459,64 @@
       </form>
     </div>
   </div>
+
+  <!-- Modal: Edit Task -->
+  <div id="editTaskModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Edit Task</h3>
+        <button class="modal-close" data-close="editTaskModal" type="button">✕</button>
+      </div>
+      <form id="editTaskForm" class="form-grid">
+        <input id="editTaskId" type="hidden" />
+        <div class="form-row admin-only">
+          <label for="editTaskEmployeeSelect">Assign to Employee *</label>
+          <select id="editTaskEmployeeSelect"></select>
+        </div>
+        <div class="form-row">
+          <label for="editTaskTitleInput">Task Title *</label>
+          <input id="editTaskTitleInput" type="text" required />
+        </div>
+        <div class="form-row">
+          <label for="editTaskDescInput">Description</label>
+          <input id="editTaskDescInput" type="text" />
+        </div>
+        <div class="form-row">
+          <label for="editTaskPriorityInput">Priority</label>
+          <select id="editTaskPriorityInput">
+            <option value="Low">Low</option>
+            <option value="Medium">Medium</option>
+            <option value="High">High</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <label for="editTaskDueDateInput">Due Date</label>
+          <input id="editTaskDueDateInput" type="date" />
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn-outline" data-close="editTaskModal">Cancel</button>
+          <button type="submit" class="btn-primary">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Confirm Delete -->
+  <div id="confirmDeleteModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="confirmModalTitle">Confirm Delete</h3>
+        <button class="modal-close" data-close="confirmDeleteModal" type="button">✕</button>
+      </div>
+      <p id="confirmModalText" class="confirm-text">Are you sure you want to delete this item? This action cannot be undone.</p>
+      <div class="form-actions">
+        <button type="button" class="btn-outline" data-close="confirmDeleteModal">Cancel</button>
+        <button id="confirmDeleteBtn" type="button" class="btn-danger">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
   <script src="login-intro.js"></script>
   <script src="app.js"></script>

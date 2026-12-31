@@ -1,20 +1,82 @@
 (() => {
   const STORAGE_KEY = "tasktracker_karva_db_v1";
+  const ACTIVITY_STORAGE_KEY = "tasktracker_karva_activity_v1";
+  const MAX_ACTIVITY_STORED = 10;
+  const MAX_ACTIVITY_SHOWN = 8;
   const ADMIN_PASSWORD = "admin123";
 
   let state = {
     mode: "local", // "api" or "local"
     employees: [],
     tasks: [],
+    activity: [],
     currentUser: null // { role: 'admin' } or { role: 'employee', code: '...' }
   };
 
   let activeView = "dashboard";
+  let pendingConfirmAction = null;
 
   // Helpers
   const $ = (id) => document.getElementById(id);
   const todayStr = () => new Date().toISOString().slice(0, 10);
   const nowIso = () => new Date().toISOString();
+
+  function offsetDateStr(daysOffset) {
+    const d = new Date();
+    d.setDate(d.getDate() + daysOffset);
+    return d.toISOString().slice(0, 10);
+  }
+
+  function escapeHtml(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function normalizePriority(val) {
+    const v = String(val || "").trim().toLowerCase();
+    if (v === "high") return "High";
+    if (v === "low") return "Low";
+    return "Medium";
+  }
+
+  function getDisplayStatus(task) {
+    if (!task) return "Pending";
+    if (task.status === "Completed") return "Completed";
+    if (task.dueDate && task.dueDate < todayStr()) return "Overdue";
+    return "Pending";
+  }
+
+  function formatRelativeTime(atIso, fallback = "") {
+    if (!atIso) return fallback || "just now";
+    const diffMs = Date.now() - new Date(atIso).getTime();
+    if (!Number.isFinite(diffMs) || diffMs < 0) return fallback || "just now";
+    const secs = Math.floor(diffMs / 1000);
+    if (secs < 45) return "just now";
+    const mins = Math.floor(secs / 60);
+    if (mins < 60) return `${mins} min ago`;
+    const hours = Math.floor(mins / 60);
+    if (hours < 24) return `${hours} hr ago`;
+    const days = Math.floor(hours / 24);
+    return `${days}d ago`;
+  }
+
+  function showToast(message, type = "success") {
+    const container = $("toastContainer");
+    if (!container) return;
+    const toast = document.createElement("div");
+    toast.className = `toast ${type}`;
+    toast.textContent = message;
+    container.appendChild(toast);
+    requestAnimationFrame(() => toast.classList.add("show"));
+    setTimeout(() => {
+      toast.classList.remove("show");
+      setTimeout(() => toast.remove(), 240);
+    }, 2500);
+  }
 
   function generateCode(firstName = "EMP") {
     const prefix = (firstName || "EMP").slice(0, 2).toUpperCase();
@@ -22,24 +84,65 @@
     return `${prefix}${num}`;
   }
 
+  function loadStoredActivity() {
+    try {
+      const raw = localStorage.getItem(ACTIVITY_STORAGE_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.slice(0, MAX_ACTIVITY_STORED) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveStoredActivity() {
+    try {
+      localStorage.setItem(ACTIVITY_STORAGE_KEY, JSON.stringify((state.activity || []).slice(0, MAX_ACTIVITY_STORED)));
+    } catch {}
+  }
+
   function loadLocal() {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { employees: [], tasks: [], activity: [] };
-    try { return JSON.parse(raw); } catch { return { employees: [], tasks: [], activity: [] }; }
+    if (!raw) return { employees: [], tasks: [], activity: loadStoredActivity() };
+    try {
+      const parsed = JSON.parse(raw);
+      const act = Array.isArray(parsed.activity) && parsed.activity.length
+        ? parsed.activity
+        : loadStoredActivity();
+      return {
+        employees: Array.isArray(parsed.employees) ? parsed.employees : [],
+        tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
+        activity: act.slice(0, MAX_ACTIVITY_STORED)
+      };
+    } catch {
+      return { employees: [], tasks: [], activity: loadStoredActivity() };
+    }
   }
 
   function saveLocal() {
+    const act = (state.activity || []).slice(0, MAX_ACTIVITY_STORED);
+    state.activity = act;
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
       employees: state.employees,
       tasks: state.tasks,
-      activity: state.activity || []
+      activity: act
     }));
+    saveStoredActivity();
   }
 
-  function addActivity(text, sub = "") {
+  function addActivity(text, sub = "", at = nowIso()) {
     state.activity = state.activity || [];
-    state.activity.unshift({ text, sub, time: "just now" });
-    state.activity = state.activity.slice(0, 8);
+    state.activity.unshift({ text, sub, at });
+    state.activity = state.activity.slice(0, MAX_ACTIVITY_STORED);
+    saveStoredActivity();
+  }
+
+  function normalizeTasks(list) {
+    return (Array.isArray(list) ? list : []).map(t => ({
+      ...t,
+      priority: normalizePriority(t.priority),
+      status: t.status === "Completed" ? "Completed" : "Pending"
+    }));
   }
 
   async function detectModeAndBootstrap() {
@@ -49,19 +152,23 @@
         state.mode = "api";
         const boot = await fetch("/api/bootstrap").then(r => r.json());
         state.employees = boot.employees || [];
-        state.tasks = boot.tasks || [];
-        state.activity = boot.activity || [];
+        state.tasks = normalizeTasks(boot.tasks);
+        state.activity = (Array.isArray(boot.activity) && boot.activity.length)
+          ? boot.activity.slice(0, MAX_ACTIVITY_STORED)
+          : loadStoredActivity();
+        saveStoredActivity();
         return;
       }
     } catch {}
     state.mode = "local";
     const data = loadLocal();
     state.employees = data.employees || [];
-    state.tasks = data.tasks || [];
+    state.tasks = normalizeTasks(data.tasks);
     state.activity = data.activity || [];
   }
 
   async function persist() {
+    saveStoredActivity();
     if (state.mode === "local") {
       saveLocal();
     }
@@ -74,14 +181,16 @@
       { code: "DK7302", firstName: "David", middleName: "", lastName: "Kim", email: "david@example.com", phone: "555-0102", hireDate: "2025-02-15", address: "CA", department: "Operations", role: "Coordinator", onDays: "Mon-Fri", offDays: "Sat-Sun" }
     ];
     state.tasks = [
-      { id: "t1", employeeCode: "JD4821", title: "Completed Website Redesign", description: "Finish landing page UI", dueDate: todayStr(), status: "Completed" },
-      { id: "t2", employeeCode: "DK7302", title: "Onboarding checklist", description: "Prepare docs", dueDate: todayStr(), status: "Pending" },
-      { id: "t3", employeeCode: "JD4821", title: "API integration review", description: "Check endpoints", dueDate: todayStr(), status: "Pending" }
+      { id: "t1", employeeCode: "JD4821", title: "Completed Website Redesign", description: "Finish landing page UI", dueDate: todayStr(), status: "Completed", priority: "Medium" },
+      { id: "t2", employeeCode: "DK7302", title: "Onboarding checklist", description: "Prepare docs", dueDate: offsetDateStr(-2), status: "Pending", priority: "High" },
+      { id: "t3", employeeCode: "JD4821", title: "API integration review", description: "Check endpoints", dueDate: offsetDateStr(2), status: "Pending", priority: "Low" }
     ];
-    addActivity("Sarah Miller completed Website Redesign", "12 min ago");
-    addActivity("David Kim updated onboarding checklist", "34 min ago");
+    state.activity = [];
+    addActivity("David Kim updated onboarding checklist", "", new Date(Date.now() - 34 * 60000).toISOString());
+    addActivity("Sarah Miller completed Website Redesign", "", new Date(Date.now() - 12 * 60000).toISOString());
     persist();
     renderLoginFooter();
+    showToast("Sample data loaded");
   }
 
   // Login UI
@@ -204,21 +313,44 @@
   function renderKPIs() {
     const tasks = scopedTasks();
     const empCount = state.currentUser.role === "admin" ? state.employees.length : 1;
-    const pending = tasks.filter(t => t.status !== "Completed").length;
-    const completed = tasks.filter(t => t.status === "Completed").length;
+    const completed = tasks.filter(t => getDisplayStatus(t) === "Completed").length;
+    const overdue = tasks.filter(t => getDisplayStatus(t) === "Overdue").length;
+    const activePending = tasks.filter(t => getDisplayStatus(t) === "Pending").length;
+    const pendingTotal = activePending + overdue;
+
     $("kpiEmployees").textContent = empCount;
-    $("kpiPending").textContent = pending;
+    $("kpiPending").textContent = pendingTotal;
     $("kpiCompleted").textContent = completed;
     $("kpiTotalTasks").textContent = tasks.length;
+
     const rate = tasks.length ? Math.round((completed / tasks.length) * 100) : 0;
+    const pendingPct = tasks.length ? Math.round((pendingTotal / tasks.length) * 100) : 0;
     $("completionRate").textContent = `${rate}%`;
+
+    const pendingFoot = $("kpiPendingFoot");
+    if (pendingFoot) {
+      pendingFoot.textContent = overdue > 0
+        ? `${overdue} overdue • ${activePending} active`
+        : "Waiting to be completed";
+    }
+    const totalFoot = $("kpiTotalFoot");
+    if (totalFoot) {
+      totalFoot.textContent = overdue > 0
+        ? `${overdue} overdue across workspace`
+        : "Across workspace";
+    }
+
+    if ($("kpiEmployeesBar")) $("kpiEmployeesBar").style.width = `${Math.min(100, empCount * 20)}%`;
+    if ($("kpiPendingBar")) $("kpiPendingBar").style.width = `${pendingPct}%`;
+    if ($("kpiCompletedBar")) $("kpiCompletedBar").style.width = `${rate}%`;
+    if ($("kpiTotalBar")) $("kpiTotalBar").style.width = `${tasks.length ? Math.min(100, Math.max(15, tasks.length * 12)) : 0}%`;
   }
 
   function renderTodayStats() {
     const tasks = scopedTasks();
-    const completed = tasks.filter(t => t.status === "Completed").length;
-    const overdue = tasks.filter(t => t.status !== "Completed" && t.dueDate && t.dueDate < todayStr()).length;
-    const inProg = tasks.filter(t => t.status !== "Completed" && !(t.dueDate && t.dueDate < todayStr())).length;
+    const completed = tasks.filter(t => getDisplayStatus(t) === "Completed").length;
+    const overdue = tasks.filter(t => getDisplayStatus(t) === "Overdue").length;
+    const inProg = tasks.filter(t => getDisplayStatus(t) === "Pending").length;
     $("todayCompleted").textContent = completed;
     $("todayInProgress").textContent = inProg;
     $("todayOverdue").textContent = overdue;
@@ -267,16 +399,18 @@
     const wrap = $("recentActivity");
     wrap.innerHTML = "";
     const list = (state.activity && state.activity.length)
-      ? state.activity.slice(0, 4)
+      ? state.activity.slice(0, MAX_ACTIVITY_SHOWN)
       : [{ text: "TaskTracker workspace initialized", sub: "just now" }];
     list.forEach(item => {
       const div = document.createElement("div");
       div.className = "activity-item";
+      const safeText = escapeHtml(item.text || "Activity");
+      const timeText = escapeHtml(formatRelativeTime(item.at, item.sub || item.time || ""));
       div.innerHTML = `
-        <div class="avatar">${(item.text || "A").slice(0, 1).toUpperCase()}</div>
+        <div class="avatar">${escapeHtml((item.text || "A").slice(0, 1).toUpperCase())}</div>
         <div>
-          <div class="act-title">${item.text}</div>
-          <div class="act-sub">${item.sub || item.time || ""}</div>
+          <div class="act-title">${safeText}</div>
+          <div class="act-sub">${timeText}</div>
         </div>`;
       wrap.appendChild(div);
     });
@@ -288,13 +422,14 @@
     body.innerHTML = "";
     state.employees.forEach(emp => {
       const tr = document.createElement("tr");
+      const fullName = `${emp.firstName || ""} ${emp.middleName || ""} ${emp.lastName || ""}`.replace(/\s+/g, " ").trim();
       tr.innerHTML = `
-        <td><strong>${emp.code}</strong></td>
-        <td>${emp.firstName} ${emp.middleName || ""} ${emp.lastName}</td>
-        <td>${emp.email || ""}</td>
-        <td>${emp.phone || ""}</td>
-        <td>${emp.hireDate || "-"}</td>
-        <td><button class="btn-outline" onclick="window.__deleteEmployee('${emp.code}')">Delete</button></td>`;
+        <td><strong>${escapeHtml(emp.code)}</strong></td>
+        <td>${escapeHtml(fullName)}</td>
+        <td>${escapeHtml(emp.email || "")}</td>
+        <td>${escapeHtml(emp.phone || "")}</td>
+        <td>${escapeHtml(emp.hireDate || "-")}</td>
+        <td><button class="btn-outline btn-sm" type="button" onclick="window.__deleteEmployee('${escapeHtml(emp.code)}')">Delete</button></td>`;
       body.appendChild(tr);
     });
   }
@@ -327,30 +462,72 @@
     const body = $("tasksTableBody");
     if (!body) return;
     const filter = $("taskStatusFilter")?.value || "All";
-    const tasks = scopedTasks().filter(t => filter === "All" || t.status === filter);
+    const isAdmin = state.currentUser && state.currentUser.role === "admin";
+    const tasks = scopedTasks().filter(t => filter === "All" || getDisplayStatus(t) === filter);
     body.innerHTML = "";
     tasks.forEach(t => {
       const emp = state.employees.find(e => e.code === t.employeeCode);
+      const priority = normalizePriority(t.priority);
+      const displayStatus = getDisplayStatus(t);
+      const safeId = escapeHtml(t.id);
       const tr = document.createElement("tr");
       tr.innerHTML = `
-        <td><strong>${t.title}</strong><div class="muted">${t.description || ""}</div></td>
-        <td class="admin-only">${emp ? `${emp.firstName} ${emp.lastName}` : t.employeeCode}</td>
-        <td>${t.dueDate || "-"}</td>
-        <td><span class="pill ${t.status}">${t.status}</span></td>
+        <td><strong>${escapeHtml(t.title)}</strong><div class="muted">${escapeHtml(t.description || "")}</div></td>
+        <td class="${isAdmin ? "admin-only" : "admin-only hidden"}">${escapeHtml(emp ? `${emp.firstName} ${emp.lastName}` : t.employeeCode)}</td>
+        <td><span class="priority-badge ${priority}">${priority}</span></td>
+        <td>${escapeHtml(t.dueDate || "-")}</td>
+        <td><span class="pill ${displayStatus}">${displayStatus}</span></td>
         <td>
-          <button class="btn-outline" onclick="window.__toggleTask('${t.id}')">${t.status === "Completed" ? "Reopen" : "Complete"}</button>
-          <button class="btn-outline" onclick="window.__deleteTask('${t.id}')">Delete</button>
+          <div class="table-actions">
+            <button class="btn-outline btn-sm" type="button" onclick="window.__editTask('${safeId}')">Edit</button>
+            <button class="btn-outline btn-sm" type="button" onclick="window.__toggleTask('${safeId}')">${t.status === "Completed" ? "Reopen" : "Complete"}</button>
+            <button class="btn-outline btn-sm" type="button" onclick="window.__deleteTask('${safeId}')">Delete</button>
+          </div>
         </td>`;
       body.appendChild(tr);
     });
   }
 
+  // Confirmation Modal Helper
+  function openConfirmModal(title, message, onConfirm) {
+    $("confirmModalTitle").textContent = title;
+    $("confirmModalText").textContent = message;
+    pendingConfirmAction = onConfirm;
+    $("confirmDeleteModal").classList.remove("hidden");
+  }
+
   // Actions
   window.__deleteEmployee = (code) => {
-    state.employees = state.employees.filter(e => e.code !== code);
-    state.tasks = state.tasks.filter(t => t.employeeCode !== code);
-    persist();
-    renderAll();
+    const emp = state.employees.find(e => e.code === code);
+    const label = emp ? `${emp.firstName} ${emp.lastName} (${emp.code})` : code;
+    openConfirmModal(
+      "Delete Employee",
+      `Delete ${label} and all of their assigned tasks? This cannot be undone.`,
+      () => {
+        state.employees = state.employees.filter(e => e.code !== code);
+        state.tasks = state.tasks.filter(t => t.employeeCode !== code);
+        addActivity(`${state.currentUser.name} deleted employee ${label}`);
+        persist();
+        renderAll();
+        showToast("Employee deleted");
+      }
+    );
+  };
+
+  window.__editTask = (id) => {
+    const t = state.tasks.find(x => x.id === id);
+    if (!t) return;
+    populateTaskEmployeeSelect();
+    $("editTaskId").value = t.id;
+    $("editTaskTitleInput").value = t.title || "";
+    $("editTaskDescInput").value = t.description || "";
+    $("editTaskPriorityInput").value = normalizePriority(t.priority);
+    $("editTaskDueDateInput").value = t.dueDate || "";
+    const empSelect = $("editTaskEmployeeSelect");
+    if (empSelect && t.employeeCode) {
+      empSelect.value = t.employeeCode;
+    }
+    openModal("editTaskModal");
   };
 
   window.__toggleTask = (id) => {
@@ -360,12 +537,23 @@
     addActivity(`${state.currentUser.name} marked "${t.title}" as ${t.status}`);
     persist();
     renderAll();
+    showToast(`Task marked ${t.status}`);
   };
 
   window.__deleteTask = (id) => {
-    state.tasks = state.tasks.filter(x => x.id !== id);
-    persist();
-    renderAll();
+    const t = state.tasks.find(x => x.id === id);
+    const label = t ? `"${t.title}"` : "this task";
+    openConfirmModal(
+      "Delete Task",
+      `Delete ${label}? This cannot be undone.`,
+      () => {
+        state.tasks = state.tasks.filter(x => x.id !== id);
+        if (t) addActivity(`${state.currentUser.name} deleted task "${t.title}"`);
+        persist();
+        renderAll();
+        showToast("Task deleted");
+      }
+    );
   };
 
   // Forms Submit
@@ -396,6 +584,7 @@
     closeModal("addEmployeeModal");
     $("addEmployeeForm").reset();
     renderAll();
+    showToast("Employee added");
   }
 
   function handleSaveEmployeeInfo(e) {
@@ -416,6 +605,7 @@
     addActivity(`Employee Info updated for ${emp.firstName} ${emp.lastName} (${newCode})`);
     persist();
     renderAll();
+    showToast("Employee info saved");
   }
 
   function handleAddTask(e) {
@@ -427,7 +617,10 @@
       : $("taskEmployeeSelect").value;
     if (!employeeCode) {
       const fallback = state.employees[0]?.code;
-      if (!fallback) return alert("Add an employee first!");
+      if (!fallback) {
+        showToast("Add an employee first!", "error");
+        return;
+      }
       employeeCode = fallback;
     }
     const task = {
@@ -436,6 +629,7 @@
       title,
       description: $("taskDescInput").value.trim(),
       dueDate: $("taskDueDateInput").value || todayStr(),
+      priority: normalizePriority($("taskPriorityInput")?.value),
       status: "Pending"
     };
     state.tasks.unshift(task);
@@ -443,39 +637,79 @@
     persist();
     closeModal("addTaskModal");
     $("addTaskForm").reset();
+    if ($("taskPriorityInput")) $("taskPriorityInput").value = "Medium";
     populateTaskEmployeeSelect();
     renderAll();
+    showToast("Task saved");
+  }
+
+  function handleEditTask(e) {
+    e.preventDefault();
+    const id = $("editTaskId").value;
+    const t = state.tasks.find(x => x.id === id);
+    if (!t) return;
+    const title = $("editTaskTitleInput").value.trim();
+    if (!title) return;
+    t.title = title;
+    t.description = $("editTaskDescInput").value.trim();
+    t.priority = normalizePriority($("editTaskPriorityInput")?.value);
+    t.dueDate = $("editTaskDueDateInput").value || "";
+    if (state.currentUser && state.currentUser.role === "admin") {
+      const assigned = $("editTaskEmployeeSelect")?.value;
+      if (assigned) t.employeeCode = assigned;
+    }
+    addActivity(`${state.currentUser.name} updated task "${t.title}"`);
+    persist();
+    closeModal("editTaskModal");
+    renderAll();
+    showToast("Task updated");
   }
 
   function populateTaskEmployeeSelect() {
-    const sel = $("taskEmployeeSelect");
-    if (!sel) return;
-    sel.innerHTML = "";
-    state.employees.forEach(emp => {
-      const opt = document.createElement("option");
-      opt.value = emp.code;
-      opt.textContent = `${emp.code} — ${emp.firstName} ${emp.lastName}`;
-      sel.appendChild(opt);
+    ["taskEmployeeSelect", "editTaskEmployeeSelect"].forEach(id => {
+      const sel = $(id);
+      if (!sel) return;
+      const prev = sel.value;
+      sel.innerHTML = "";
+      state.employees.forEach(emp => {
+        const opt = document.createElement("option");
+        opt.value = emp.code;
+        opt.textContent = `${emp.code} — ${emp.firstName} ${emp.lastName}`;
+        sel.appendChild(opt);
+      });
+      if (prev && state.employees.some(e => e.code === prev)) sel.value = prev;
     });
   }
 
   // Modals
   function openModal(id) {
     $(id).classList.remove("hidden");
-    if (id === "addTaskModal") populateTaskEmployeeSelect();
+    if (id === "addTaskModal") {
+      populateTaskEmployeeSelect();
+      if ($("taskPriorityInput") && !$("taskPriorityInput").value) {
+        $("taskPriorityInput").value = "Medium";
+      }
+    }
   }
   function closeModal(id) {
     $(id).classList.add("hidden");
+    if (id === "confirmDeleteModal") pendingConfirmAction = null;
   }
 
   // Export / Import
   function exportJson() {
-    const data = { employees: state.employees, tasks: state.tasks, exportedAt: nowIso() };
+    const data = {
+      employees: state.employees,
+      tasks: state.tasks,
+      activity: (state.activity || []).slice(0, MAX_ACTIVITY_STORED),
+      exportedAt: nowIso()
+    };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = "TaskTracker-backup.json";
     a.click();
+    showToast("Backup exported");
   }
 
   function importJson(e) {
@@ -486,15 +720,20 @@
       try {
         const parsed = JSON.parse(reader.result);
         if (Array.isArray(parsed.employees)) state.employees = parsed.employees;
-        if (Array.isArray(parsed.tasks)) state.tasks = parsed.tasks;
+        if (Array.isArray(parsed.tasks)) state.tasks = normalizeTasks(parsed.tasks);
+        if (Array.isArray(parsed.activity)) {
+          state.activity = parsed.activity.slice(0, MAX_ACTIVITY_STORED);
+        }
+        addActivity(`${state.currentUser ? state.currentUser.name : "User"} imported JSON backup`);
         persist();
         renderAll();
-        alert("Backup imported successfully!");
+        showToast("Backup imported");
       } catch {
-        alert("Invalid JSON backup file.");
+        showToast("Invalid JSON backup file.", "error");
       }
     };
     reader.readAsText(file);
+    e.target.value = "";
   }
 
   // Bind Events
@@ -518,10 +757,17 @@
       btn.addEventListener("click", () => closeModal(btn.dataset.close));
     });
 
+    $("confirmDeleteBtn").addEventListener("click", () => {
+      const fn = pendingConfirmAction;
+      closeModal("confirmDeleteModal");
+      if (typeof fn === "function") fn();
+    });
+
     $("addEmployeeForm").addEventListener("submit", handleAddEmployee);
     $("employeeInfoForm").addEventListener("submit", handleSaveEmployeeInfo);
     $("infoEmployeeSelect").addEventListener("change", syncEmployeeInfoFields);
     $("addTaskForm").addEventListener("submit", handleAddTask);
+    $("editTaskForm").addEventListener("submit", handleEditTask);
     $("taskStatusFilter").addEventListener("change", renderTasksTable);
 
     $("exportBtn").addEventListener("click", exportJson);
