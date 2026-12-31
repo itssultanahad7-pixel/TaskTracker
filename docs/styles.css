@@ -531,6 +531,8 @@ html.port #loginView .ovra-lamp::before {
 }
 .nav-item:hover { background: rgba(197, 129, 89, 0.09); color: #21170F; }
 .nav-item.active { background: rgba(197, 129, 89, 0.16); color: #21170F; font-weight: 700; }
+.nav-item.nav-danger { color: #9C3B2B; }
+.nav-item.nav-danger:hover { background: #F7DFDA; color: #7E2D20; }
 
 .sidebar-bottom { display: flex; flex-direction: column; gap: 4px; }
 .user-card {

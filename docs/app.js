@@ -193,278 +193,26 @@
     showToast("Sample data loaded");
   }
 
-  // Built-in 100-Employee / 200-Task Stress Test Generator (manual trigger only)
-  function buildStressDataset() {
-    let seed = 20261231;
-    const rand = () => {
-      seed |= 0;
-      seed = (seed + 0x6d2b79f5) | 0;
-      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-    const pick = (arr) => arr[Math.floor(rand() * arr.length)];
-    const randInt = (min, max) => min + Math.floor(rand() * (max - min + 1));
-    const shuffle = (arr) => {
-      const out = arr.slice();
-      for (let i = out.length - 1; i > 0; i--) {
-        const j = Math.floor(rand() * (i + 1));
-        [out[i], out[j]] = [out[j], out[i]];
-      }
-      return out;
-    };
-    const pad = (n, w) => String(n).padStart(w, "0");
-
-    const firstNames = [
-      "Liam", "Olivia", "Noah", "Emma", "Oliver", "Ava", "Elijah", "Charlotte",
-      "James", "Sophia", "William", "Amelia", "Benjamin", "Isabella", "Lucas", "Mia",
-      "Henry", "Evelyn", "Theodore", "Harper", "Mateo", "Camila", "Daniel", "Sofia",
-      "Aiden", "Aria", "Joseph", "Layla", "Samuel", "Chloe", "David", "Grace",
-      "Tariq", "Amina", "Zain", "Nadia", "Rohan", "Priya", "Arjun", "Ananya",
-      "Kenji", "Yuki", "Sora", "Mei", "Carlos", "Elena", "Diego", "Lucia",
-      "Marcus", "Hannah", "Caleb", "Nora", "Owen", "Zoe", "Nathan", "Leah",
-      "Isaac", "Maya", "Ryan", "Ruby", "Adrian", "Stella", "Leo", "Hazel"
-    ];
-    const middleNames = [
-      "Marie", "James", "Lee", "Grace", "Alexander", "Rose", "Ray", "Anne",
-      "Paul", "Lynn", "Raza", "Claire", "Alan", "Hope", "Jay", "Nicole",
-      "Scott", "Mae", "Dean", "Beth", "Kiran", "Dawn", "Cole", "Jean"
-    ];
-    const lastNames = [
-      "Miller", "Kim", "Patel", "Garcia", "Nguyen", "Johnson", "Williams", "Brown",
-      "Jones", "Martinez", "Hernandez", "Lopez", "Gonzalez", "Wilson", "Anderson", "Thomas",
-      "Taylor", "Moore", "Jackson", "Martin", "Lee", "Perez", "Thompson", "White",
-      "Harris", "Sanchez", "Clark", "Ramirez", "Lewis", "Robinson", "Walker", "Young",
-      "Allen", "King", "Wright", "Scott", "Torres", "Hill", "Flores", "Green",
-      "Adams", "Nelson", "Baker", "Hall", "Rivera", "Campbell", "Mitchell", "Carter",
-      "Roberts", "Ahmed", "Khan", "Hassan", "Ali", "Malik", "Sato", "Tanaka",
-      "Park", "Choi", "Silva", "Costa", "Novak", "Kowalski", "Brooks", "Bennett"
-    ];
-    const streets = [
-      "Oak Ave", "Maple St", "Cedar Blvd", "Pine Ln", "Market St", "Elm Rd",
-      "Sunset Dr", "Highland Ave", "River Rd", "Parkway Blvd", "Main St", "Lakeview Dr",
-      "Birch Way", "Walnut St", "Sycamore Ave", "Meadow Ln"
-    ];
-    const cities = [
-      "Austin, TX", "Seattle, WA", "Denver, CO", "Chicago, IL", "Boston, MA",
-      "Atlanta, GA", "San Diego, CA", "Portland, OR", "Raleigh, NC", "Phoenix, AZ",
-      "Minneapolis, MN", "Miami, FL", "Nashville, TN", "Columbus, OH", "Dallas, TX"
-    ];
-    const schedules = [
-      { on: "Mon-Fri", off: "Sat-Sun" },
-      { on: "Mon-Fri", off: "Sat-Sun" },
-      { on: "Tue-Sat", off: "Sun-Mon" },
-      { on: "Sun-Thu", off: "Fri-Sat" },
-      { on: "Mon-Thu", off: "Fri-Sun" }
-    ];
-    const departments = [
-      {
-        name: "Engineering",
-        roles: ["Frontend Developer", "Backend Engineer", "QA Automation Engineer", "DevOps Engineer", "Staff Engineer"],
-        tasks: [
-          ["Refactor authentication middleware", "Simplify token verification and add unit tests."],
-          ["Fix mobile table horizontal overflow", "Verify responsive wrapping on 390px viewports."],
-          ["Upgrade CI build cache", "Trim dependency install time in pull request checks."],
-          ["Audit API error handling", "Standardize HTTP status codes and JSON error messages."],
-          ["Optimize SQLite query indexes", "Add covering index checks for large employee rosters."],
-          ["Review pull request backlog", "Complete code review for pending feature branches."]
-        ]
-      },
-      {
-        name: "Operations",
-        roles: ["Operations Coordinator", "Logistics Analyst", "Facilities Lead", "Process Manager", "Supply Specialist"],
-        tasks: [
-          ["Update quarterly vendor scorecard", "Score delivery SLAs and renewal terms for Q1."],
-          ["Audit warehouse safety checklist", "Confirm fire exit signage and equipment logs."],
-          ["Reconcile regional shipping invoices", "Match carrier charges against dispatch manifests."],
-          ["Prepare office seating plan", "Assign desks for incoming new hires this month."],
-          ["Schedule fleet maintenance", "Book preventative service windows for delivery vans."],
-          ["Document escalation SOP", "Clarify weekend on-call contacts and SLA thresholds."]
-        ]
-      },
-      {
-        name: "Product",
-        roles: ["Product Manager", "Associate PM", "Product Analyst", "Technical PM", "Growth Strategist"],
-        tasks: [
-          ["Draft Q1 roadmap brief", "Outline top three customer-requested workflow upgrades."],
-          ["Analyze feature adoption funnel", "Summarize weekly active usage across admin roles."],
-          ["Run customer feedback synthesis", "Tag recurring pain points from recent interviews."],
-          ["Prioritize backlog bugs", "Triage high-impact issues ahead of next sprint planning."],
-          ["Write release notes draft", "Highlight priority badges, edit modal, and toast alerts."],
-          ["Align KPI targets with leadership", "Finalize quarterly completion-rate goals."]
-        ]
-      },
-      {
-        name: "Design",
-        roles: ["UI/UX Designer", "Product Designer", "Visual Designer", "Research Lead", "Design Systems Engineer"],
-        tasks: [
-          ["Audit color contrast ratios", "Verify espresso ink and brick badges pass WCAG AA."],
-          ["Polish mobile sidebar navigation", "Design accessible drawer trigger for narrow screens."],
-          ["Create empty-state illustrations", "Draft lightweight SVG art for zero-task dashboards."],
-          ["Refine modal spacing tokens", "Align form padding across add, edit, and confirm dialogs."],
-          ["Test onboarding prototype", "Run 5 moderated sessions with new team leads."],
-          ["Update typography scale docs", "Document Inter Tight heading weights and line heights."]
-        ]
-      },
-      {
-        name: "Finance",
-        roles: ["Financial Analyst", "Senior Accountant", "Payroll Specialist", "FP&A Lead", "Accounts Payable Clerk"],
-        tasks: [
-          ["Close monthly expense ledger", "Verify corporate card receipts and department codes."],
-          ["Prepare payroll variance report", "Compare overtime costs against budgeted forecast."],
-          ["Review contractor tax forms", "Collect updated W-9 and W-8BEN filings before deadline."],
-          ["Forecast Q2 SaaS renewals", "Flag annual seat upgrades needing manager approval."],
-          ["Audit travel reimbursement claims", "Approve pending field-visit receipts."],
-          ["Reconcile bank statement balances", "Resolve outstanding checks from last billing cycle."]
-        ]
-      },
-      {
-        name: "Human Resources",
-        roles: ["HR Generalist", "Talent Acquisition Lead", "People Ops Specialist", "Training Coordinator", "HRBP"],
-        tasks: [
-          ["Finalize new-hire onboarding packet", "Add updated remote-work and security guidelines."],
-          ["Schedule annual review check-ins", "Coordinate calendar invites for all department managers."],
-          ["Review benefits enrollment tracker", "Follow up with staff missing plan selections."],
-          ["Update shift rotation policy", "Document Tue-Sat and Sun-Thu swap approval steps."],
-          ["Post engineering job opening", "Publish role requirements on internal referral board."],
-          ["Compile engagement survey summary", "Group anonymous themes by team and tenure."]
-        ]
-      },
-      {
-        name: "Marketing",
-        roles: ["Content Strategist", "Demand Gen Manager", "SEO Specialist", "Brand Designer", "Social Media Lead"],
-        tasks: [
-          ["Publish winter product announcement", "Coordinate blog post, changelog, and social assets."],
-          ["Audit email drip conversion rates", "Test subject lines for trial-to-active onboarding flow."],
-          ["Prepare partner webinar deck", "Build slides showing team productivity workflows."],
-          ["Update landing page metadata", "Improve search descriptions and Open Graph previews."],
-          ["Plan Q1 content calendar", "Assign weekly case studies and tutorial topics."],
-          ["Track campaign attribution tags", "Clean up UTM naming conventions across ad channels."]
-        ]
-      },
-      {
-        name: "Customer Support",
-        roles: ["Support Lead", "Technical Support Rep", "Client Success Manager", "Escalation Specialist", "Helpdesk Analyst"],
-        tasks: [
-          ["Clear escalated ticket queue", "Respond to priority billing and access requests."],
-          ["Update PWA install help article", "Add iOS Safari and Android Chrome screenshots."],
-          ["Review CSAT weekly trends", "Flag tickets with response times above 4 hours."],
-          ["Run client renewal check-in calls", "Confirm seat counts and upcoming training needs."],
-          ["Build macro templates for imports", "Explain JSON backup format and recovery steps."],
-          ["QA employee code login FAQ", "Clarify case-insensitive code entry for new hires."]
-        ]
-      }
-    ];
-
-    const employees = [];
-    const usedEmails = new Set();
-    for (let i = 1; i <= 100; i++) {
-      const code = `EMP${pad(i, 3)}`;
-      const firstName = firstNames[(i * 7 + randInt(0, firstNames.length - 1)) % firstNames.length];
-      const lastName = lastNames[(i * 11 + randInt(0, lastNames.length - 1)) % lastNames.length];
-      const middleName = rand() < 0.6 ? pick(middleNames) : "";
-      const slug = `${firstName}.${lastName}`.toLowerCase().replace(/[^a-z.]/g, "");
-      let email = `${slug}${pad(i, 3)}@tasktracker.io`;
-      let suffix = 1;
-      while (usedEmails.has(email)) email = `${slug}${pad(i, 3)}_${suffix++}@tasktracker.io`;
-      usedEmails.add(email);
-      const phone = `(555) ${randInt(201, 899)}-${pad(randInt(0, 9999), 4)}`;
-      const hireYear = randInt(2021, 2026);
-      const hireMonth = hireYear === 2026 ? randInt(1, 11) : randInt(1, 12);
-      const hireDay = randInt(1, 28);
-      const hireDate = `${hireYear}-${pad(hireMonth, 2)}-${pad(hireDay, 2)}`;
-      const address = `${randInt(100, 9899)} ${pick(streets)}, ${pick(cities)}`;
-      const dept = departments[(i - 1) % departments.length];
-      const role = pick(dept.roles);
-      const sched = pick(schedules);
-      employees.push({
-        code,
-        firstName,
-        middleName,
-        lastName,
-        email,
-        phone,
-        hireDate,
-        address,
-        department: dept.name,
-        role,
-        onDays: sched.on,
-        offDays: sched.off
-      });
-    }
-
-    const counts = shuffle([...Array(25).fill(1), ...Array(50).fill(2), ...Array(25).fill(3)]);
-    const assignees = [];
-    employees.forEach((emp, idx) => {
-      const dept = departments.find(d => d.name === emp.department);
-      for (let k = 0; k < counts[idx]; k++) assignees.push({ emp, dept });
-    });
-
-    const buckets = shuffle([...Array(70).fill("Completed"), ...Array(85).fill("Pending"), ...Array(45).fill("Overdue")]);
-    const priorities = shuffle([...Array(60).fill("High"), ...Array(85).fill("Medium"), ...Array(55).fill("Low")]);
-
-    const tasks = [];
-    for (let i = 1; i <= 200; i++) {
-      const { emp, dept } = assignees[i - 1];
-      const [baseTitle, baseDesc] = dept.tasks[(i + randInt(0, dept.tasks.length - 1)) % dept.tasks.length];
-      const bucket = buckets[i - 1];
-      let dueDate;
-      let status = "Pending";
-      if (bucket === "Completed") {
-        dueDate = offsetDateStr(randInt(-28, 7));
-        status = "Completed";
-      } else if (bucket === "Pending") {
-        dueDate = offsetDateStr(randInt(0, 21));
-      } else {
-        dueDate = offsetDateStr(randInt(-25, -1));
-      }
-      tasks.push({
-        id: `TSK${pad(i, 3)}`,
-        employeeCode: emp.code,
-        title: `${baseTitle} (#${i})`,
-        description: `${baseDesc} Owner: ${emp.firstName} ${emp.lastName} (${emp.department}).`,
-        dueDate,
-        priority: priorities[i - 1],
-        status
-      });
-    }
-
-    const activity = [];
-    for (let i = 0; i < 10; i++) {
-      const t = tasks[i * 19];
-      const emp = employees.find(e => e.code === t.employeeCode);
-      const verb = t.status === "Completed" ? "completed" : "updated";
-      activity.push({
-        text: `${emp.firstName} ${emp.lastName} ${verb} "${t.title}"`,
-        sub: "",
-        at: new Date(Date.now() - (i + 1) * 14 * 60000).toISOString()
-      });
-    }
-
-    return { employees, tasks, activity };
-  }
-
-  function loadStressTestData() {
-    const dataset = buildStressDataset();
-    state.employees = dataset.employees;
-    state.tasks = dataset.tasks;
-    state.activity = dataset.activity.slice(0, MAX_ACTIVITY_STORED);
-    const actor = state.currentUser ? state.currentUser.name : "Admin";
-    addActivity(`${actor} loaded 100 test employees & 200 tasks`);
-    saveLocal();
-    persist();
+  function resetWorkspace() {
+    state.employees = [];
+    state.tasks = [];
+    state.activity = [];
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(ACTIVITY_STORAGE_KEY);
+    } catch {}
     renderLoginFooter();
-    if (state.currentUser) renderAll();
-    showToast("Loaded 100 test employees & 200 tasks");
+    renderAll();
+    showToast("Workspace reset");
   }
 
-  function promptLoadStressData() {
+  function promptResetWorkspace() {
     openConfirmModal(
-      "Load 100 Test Employees & 200 Tasks",
-      "Replace the current workspace data with 100 generated employees (EMP001–EMP100) and 200 mixed-status tasks (including overdue items)?",
-      loadStressTestData,
-      "Load Test Data",
-      false
+      "Reset Workspace",
+      "Clear all employees, tasks, and activity from this browser's workspace? This cannot be undone.",
+      resetWorkspace,
+      "Reset Workspace",
+      true
     );
   }
 
@@ -760,7 +508,14 @@
   function syncEmployeeInfoFields() {
     const code = $("infoEmployeeSelect")?.value;
     const emp = state.employees.find(e => e.code === code);
-    if (!emp) return;
+    if (!emp) {
+      $("infoCode").value = "";
+      $("infoDepartment").value = "";
+      $("infoRole").value = "";
+      $("infoShiftDays").value = "";
+      $("infoOffDays").value = "";
+      return;
+    }
     $("infoCode").value = emp.code || "";
     $("infoDepartment").value = emp.department || "Unassigned";
     $("infoRole").value = emp.role || "Unassigned";
@@ -1092,8 +847,7 @@
     $("exportBtn").addEventListener("click", exportJson);
     $("importBtn").addEventListener("click", () => $("importFileInput").click());
     $("importFileInput").addEventListener("change", importJson);
-    $("loadStressDataBtn")?.addEventListener("click", promptLoadStressData);
-    $("loginLoadStressBtn")?.addEventListener("click", promptLoadStressData);
+    $("resetWorkspaceBtn")?.addEventListener("click", promptResetWorkspace);
   }
 
   // Init
